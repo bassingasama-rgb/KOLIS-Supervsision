@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { BadgeCheck, Flag, MapPin, Search, ShieldCheck, SlidersHorizontal, Store } from 'lucide-react';
+import { REPORT_REASON_LABEL } from '@kolis/shared';
 import { Alert, Badge, Button, EmptyState, ErrorState, Field, Input, Modal, Pagination, Select, Spinner, Textarea, cx, errorMessage, formatDate, formatUsdCents, formatXof, useToast } from '@kolis/ui';
 import { api } from '../lib/api.ts';
 import { isKycApproved, useAuth } from '../lib/auth.tsx';
@@ -278,8 +279,6 @@ function OrderModal({ open, onClose, listing, onSubmit, pending, error, kycOk }:
   );
 }
 
-const REPORT_REASONS = { FRAUD: 'Fraude ou arnaque', PROHIBITED: 'Produit interdit', MISLEADING: 'Annonce trompeuse', OFFENSIVE: 'Contenu choquant', SPAM: 'Spam', OTHER: 'Autre' };
-
 export function ReportModal({ open, onClose, onSubmit, pending, error }: { open: boolean; onClose: () => void; onSubmit: (b: { reason: string; details: string }) => void; pending: boolean; error: unknown }) {
   const [reason, setReason] = useState('MISLEADING');
   const [details, setDetails] = useState('');
@@ -301,7 +300,7 @@ export function ReportModal({ open, onClose, onSubmit, pending, error }: { open:
         <Field label="Motif">
           {(p) => (
             <Select {...p} value={reason} onChange={(e) => setReason(e.target.value)}>
-              {Object.entries(REPORT_REASONS).map(([k, v]) => (
+              {Object.entries(REPORT_REASON_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </Select>

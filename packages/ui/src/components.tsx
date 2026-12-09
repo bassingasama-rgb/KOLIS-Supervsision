@@ -4,6 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Inbox, Loader2, X, XCircle } from 'lucide-react';
+import { formatDateTime } from './format.ts';
 
 export function cx(...c: Array<string | false | null | undefined>): string {
   return c.filter(Boolean).join(' ');
@@ -354,5 +355,38 @@ export function TestnetBanner() {
     <div className="bg-amber-400 px-4 py-1.5 text-center text-xs font-medium text-amber-950">
       Phase de test — réseaux de test uniquement (BNB Testnet, TRON Nile). Les jetons utilisés n'ont aucune valeur.
     </div>
+  );
+}
+
+/* ------------------------------------------------------------ Notifications */
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+/** Liste de notifications (présentation seule : chaque application fournit ses données et sa navigation). */
+export function NotificationList({ items, onOpen }: { items: NotificationItem[]; onOpen: (n: NotificationItem) => void }) {
+  return (
+    <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+      {items.map((n) => (
+        <li key={n.id}>
+          <button type="button" className={cx('flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50', !n.readAt && 'bg-brand-50/50')} onClick={() => onOpen(n)}>
+            <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-brand-500')} aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium text-slate-900">{n.title}</span>
+              <span className="block text-sm text-slate-600">{n.body}</span>
+              <span className="text-xs text-slate-400">{formatDateTime(n.createdAt)}</span>
+            </span>
+            {!n.readAt && <span className="sr-only">(non lue)</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

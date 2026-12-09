@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="KOLIS BF">
+  <defs>
+    <linearGradient id="k" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b21b6"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#k)"/>
+  <!-- Colis : faces isométriques -->
+  <path d="M32 12 L50 21 L50 43 L32 52 L14 43 L14 21 Z" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M14 21 L32 30 L50 21" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M32 30 L32 52" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- Sceau de confiance -->
+  <circle cx="32" cy="39" r="6.4" fill="#7c3aed" stroke="#ffffff" stroke-width="2.2"/>
+  <path d="M29.2 39.1 L31.3 41.2 L35.1 37.1" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

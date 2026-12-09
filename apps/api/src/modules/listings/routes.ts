@@ -10,7 +10,7 @@
  */
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { LISTING_KINDS } from '@kolis/shared';
+import { LISTING_KINDS, REPORT_REASONS } from '@kolis/shared';
 import { db, newId, nowIso, type Param } from '../../db/database.ts';
 import { getSetting } from '../../db/seed.ts';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.ts';
@@ -369,7 +369,7 @@ reportsRouter.post('/', (req, res) => {
         listingId: z.string().optional(),
         userId: z.string().optional(),
         messageId: z.string().optional(),
-        reason: z.enum(['FRAUD', 'PROHIBITED', 'MISLEADING', 'OFFENSIVE', 'SPAM', 'OTHER']),
+        reason: z.enum(REPORT_REASONS),
         details: z.string().trim().max(1000).optional()
       })
       .refine((d) => (d.targetType === 'LISTING' ? !!d.listingId : d.targetType === 'USER' ? !!d.userId : !!d.messageId), { message: 'Cible du signalement manquante.' }),

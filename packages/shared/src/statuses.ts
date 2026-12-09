@@ -197,6 +197,17 @@ export const LISTING_STATUS_LABEL: Readonly<Record<ListingStatus, string>> = Obj
   SUSPENDED: 'Suspendue par la modération'
 });
 
+export const REPORT_REASONS = ['FRAUD', 'PROHIBITED', 'MISLEADING', 'OFFENSIVE', 'SPAM', 'OTHER'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const REPORT_REASON_LABEL: Readonly<Record<ReportReason, string>> = Object.freeze({
+  FRAUD: 'Fraude ou arnaque',
+  PROHIBITED: 'Produit interdit',
+  MISLEADING: 'Annonce trompeuse',
+  OFFENSIVE: 'Contenu choquant',
+  SPAM: 'Spam',
+  OTHER: 'Autre'
+});
+
 export const LISTING_KINDS = ['PRODUCT', 'SERVICE'] as const;
 export type ListingKind = (typeof LISTING_KINDS)[number];
 

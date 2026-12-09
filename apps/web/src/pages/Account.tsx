@@ -13,6 +13,8 @@ import {
   Field,
   Input,
   PageHeader,
+  NotificationList,
+  type NotificationItem,
   Pagination,
   Select,
   Spinner,
@@ -135,22 +137,12 @@ export function DashboardPage() {
 
 /* ------------------------------------------------------------- Notifications */
 
-interface Notification {
-  id: string;
-  type: string;
-  title: string;
-  body: string;
-  link: string | null;
-  readAt: string | null;
-  createdAt: string;
-}
-
 export function NotificationsPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const q = useQuery({ queryKey: ['notifications', page, unreadOnly], queryFn: () => api.get<{ items: Notification[]; total: number; unread: number; pageSize: number }>('/api/notifications', { page, unread: unreadOnly ? 'true' : undefined }) });
+  const q = useQuery({ queryKey: ['notifications', page, unreadOnly], queryFn: () => api.get<{ items: NotificationItem[]; total: number; unread: number; pageSize: number }>('/api/notifications', { page, unread: unreadOnly ? 'true' : undefined }) });
   const refresh = () => qc.invalidateQueries({ queryKey: ['notifications'] });
   const readAll = useMutation({ mutationFn: () => api.post('/api/notifications/read-all'), onSuccess: refresh });
   const read = useMutation({ mutationFn: (id: string) => api.post(`/api/notifications/${id}/read`), onSuccess: refresh });
@@ -175,27 +167,13 @@ export function NotificationsPage() {
         <EmptyState icon={<Bell className="size-8" />} title="Aucune notification" />
       ) : (
         <>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
-            {q.data!.items.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  className={cx('flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-slate-50', !n.readAt && 'bg-brand-50/50')}
-                  onClick={() => {
-                    if (!n.readAt) read.mutate(n.id);
-                    if (n.link?.startsWith('/')) nav(n.link);
-                  }}
-                >
-                  <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', n.readAt ? 'bg-transparent' : 'bg-brand-500')} aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-slate-900">{n.title}</span>
-                    <span className="block text-sm text-slate-600">{n.body}</span>
-                    <span className="text-xs text-slate-400">{formatDateTime(n.createdAt)}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <NotificationList
+            items={q.data!.items}
+            onOpen={(n) => {
+              if (!n.readAt) read.mutate(n.id);
+              if (n.link?.startsWith('/')) nav(n.link);
+            }}
+          />
           <Pagination page={page} pageSize={q.data!.pageSize} total={q.data!.total} onPage={setPage} />
         </>
       )}
@@ -313,7 +291,7 @@ function PasswordCard() {
         }}
       >
         <Field label="Mot de passe actuel" error={errs.currentPassword}>{(p) => <Input {...p} type="password" autoComplete="current-password" value={f.currentPassword} onChange={set('currentPassword')} />}</Field>
-        <Field label="Nouveau mot de passe" error={errs.password} hint="12 caractères minimum.">{(p) => <Input {...p} type="password" autoComplete="new-password" value={f.password} onChange={set('password')} />}</Field>
+        <Field label="Nouveau mot de passe" error={errs.password} hint="10 caractères minimum, avec des lettres et des chiffres.">{(p) => <Input {...p} type="password" autoComplete="new-password" value={f.password} onChange={set('password')} />}</Field>
         <Field label="Confirmation" error={errs.passwordConfirm}>{(p) => <Input {...p} type="password" autoComplete="new-password" value={f.passwordConfirm} onChange={set('passwordConfirm')} />}</Field>
         {m.error && !Object.keys(errs).length ? <Alert tone="danger">{errorMessage(m.error)}</Alert> : null}
         <Button type="submit" loading={m.isPending} disabled={!f.currentPassword || !f.password}>Modifier</Button>

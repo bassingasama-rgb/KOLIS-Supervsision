@@ -90,6 +90,8 @@ function chainInfo(tx: TransactionRow, decision: DecisionRow | undefined) {
   const n = tx.network_id ? getNetwork(tx.network_id) : undefined;
   return {
     network: tx.network_id,
+    family: n?.family ?? null,
+    chainId: n ? n.chainId.toString() : null,
     networkLabel: n?.label ?? null,
     isTestnet: n?.isTestnet ?? true,
     escrowAddress: n?.escrowAddress ?? null,
