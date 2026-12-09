@@ -3,6 +3,43 @@
 Format inspiré de « Keep a Changelog ». Version de travail : 2.0.0 (non publiée,
 phase de test — aucun déploiement en production ni sur le Mainnet).
 
+## [Non publié] — 2026-12-09 (installation locale permanente)
+
+### Ajouté
+
+- Gestionnaire local `scripts/kolis-local.mjs` (Node seul, aucune nouvelle dépendance) :
+  `install` (idempotent, ne régénère jamais les clés, ne modifie jamais un `.env`
+  existant), `start` (attente de disponibilité réelle, pas de doublon, conflit de port
+  expliqué, nettoyage en cas d'échec), `stop` (seulement les processus KOLIS de ce
+  dossier, sauvegarde automatique), `restart`, `status`, `test` (rapport horodaté dans
+  `kolis-local/reports/`), `backup`, `restore` (empreintes SHA-256, confirmation
+  `RESTAURER`, état remplacé archivé), `create-owner`, `recover-owner`, `demo-users`,
+  `demo-admins`, `advance-time`.
+- Dossier `windows/` : `INSTALL`, `START`, `STOP`, `RESTART`, `STATUS`, `TEST`, `BACKUP`,
+  `RESTORE`, `CREATE-OWNER`, `RECOVER-OWNER`, `DEMO-USERS`, `DEMO-ADMINS`,
+  `ADVANCE-TIME` (`*-KOLIS.cmd`) et raccourcis du Bureau (`create-shortcuts.ps1`, sans
+  changement de la stratégie d'exécution PowerShell).
+- Chaîne locale persistante (`contracts/scripts/persistent-chain.cjs`) : journal en ajout
+  seul synchronisé sur disque, rejeu vérifié bloc par bloc (numéro, horodatage,
+  empreinte), instance unique, ligne tronquée mise de côté, opérations non
+  reproductibles refusées, avertissement si la version de Hardhat change.
+- Redéploiement local uniquement après confirmation (`REINITIALISER` / `DEPLOYER`), avec
+  archivage de l'ancien déploiement ; la base métier n'est jamais réinitialisée.
+- Comptes de démonstration (acheteur, vendeur, un administrateur par rôle) avec mots de
+  passe aléatoires, créés par les vraies routes de l'API.
+- Tests : `local-chain-reset.test.ts` (2), `scripts/local/process-match.test.mjs` (4).
+- Documentation : `docs/WINDOWS_LOCAL_SETUP.md`, `docs/TEST_GUIDE_LOCAL.md`.
+
+### Modifié
+
+- Node.js minimum : 22.13 (module `node:sqlite` sans option expérimentale).
+- Jetons locaux nommés « KOLIS tUSDT/tUSDC BEP20 (TEST — sans valeur réelle) » ; même
+  mention dans KOLIS-BF et l'ADMIN.
+- Remplacement du contrat de séquestre d'un réseau : curseur d'indexation ramené au bloc
+  de déploiement ; curseur au-delà de la tête de chaîne : erreur explicite.
+- Saisie masquée des mots de passe en ligne de commande : traitement caractère par
+  caractère (collage, retour arrière Windows, Ctrl+C).
+
 ## [Non publié] — 2026-12-09 (finalisation)
 
 ### Ajouté

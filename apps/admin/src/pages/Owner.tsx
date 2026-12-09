@@ -548,7 +548,7 @@ export function SystemPage() {
                   <span className="font-semibold">{t.asset}</span>
                   <span className="break-all font-mono text-slate-600">{t.address}</span>
                   <span className="text-slate-500">{t.decimals} décimales</span>
-                  {t.isTestToken && <Badge tone="warning">Jeton de test</Badge>}
+                  {t.isTestToken && <Badge tone="warning">TEST — sans valeur réelle</Badge>}
                   <Badge tone={DECIMALS_CHECK[t.decimalsCheck.status].tone}>{DECIMALS_CHECK[t.decimalsCheck.status].label}</Badge>
                   {t.decimalsCheck.detail && <span className="w-full text-red-700">{t.decimalsCheck.detail}</span>}
                 </li>

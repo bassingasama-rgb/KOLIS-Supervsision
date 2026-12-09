@@ -119,6 +119,20 @@ scénarios d'attaque.
   `apps/api/data/.dev-secrets.json` (ignoré par Git).
 - Clés de déploiement des contrats : uniquement par variables d'environnement, au
   moment du déploiement testnet.
+- Installation locale (`docs/WINDOWS_LOCAL_SETUP.md`) : les clés de développement ne
+  sont **jamais régénérées** si elles existent ; INSTALL ne modifie jamais un `.env`
+  existant. Les sauvegardes (`kolis-local/backups/`) contiennent ces clés, la base et
+  les documents chiffrés : elles restent locales, `kolis-local/` est ignoré par Git et
+  ne doit jamais être publié. La clé du signataire de commandes de la chaîne **locale**
+  (générée à chaque déploiement local, dans `config/networks/local.deployed.json`, non
+  versionné) ne vaut que pour la chaîne 31337.
+- Comptes de démonstration : mots de passe aléatoires générés à chaque exécution (aucun
+  mot de passe fixe dans le code) ; les administrateurs de démonstration sont créés par
+  la route du propriétaire, après authentification et validation MFA renforcée de
+  celui-ci, et doivent configurer leur MFA et changer leur mot de passe provisoire.
+- Gestionnaire local : il n'arrête un processus que si sa ligne de commande désigne les
+  fichiers KOLIS de ce dossier ; il ne modifie pas la stratégie d'exécution PowerShell
+  (`-ExecutionPolicy Bypass` limité au processus lancé).
 
 ## 11. Limites connues
 

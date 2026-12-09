@@ -5,7 +5,12 @@
 
 ## 1. Poste de développement
 
-Prérequis : Node.js ≥ 22.12 (SQLite est intégré à Node ; aucune base externe).
+> **Installation locale permanente (Windows ou Linux)** : scripts `windows\*.cmd` /
+> `node scripts/kolis-local.mjs`, chaîne locale persistante, sauvegardes et
+> restauration — voir `docs/WINDOWS_LOCAL_SETUP.md`. La procédure manuelle ci-dessous
+> reste valable pour le développement.
+
+Prérequis : Node.js ≥ 22.13 (SQLite est intégré à Node ; aucune base externe).
 
 ```bash
 npm install
@@ -112,6 +117,11 @@ npm run chain:local
 npm run contracts:deploy:local
 ```
 
+Cette chaîne est **éphémère** (état perdu à l'arrêt). La chaîne persistante de
+l'installation locale (`contracts/scripts/persistent-chain.cjs`, démarrée par
+`START-KOLIS`) conserve son état par journal et rejeu vérifié : voir
+`docs/WINDOWS_LOCAL_SETUP.md`, § 6.
+
 Puis `KOLIS_NETWORKS=local` dans `apps/api/.env` et redémarrage de l'API. Le déploiement
 écrit `config/networks/local.deployed.json` (non versionné). Comptes Hardhat 1 et 2 :
 1 000 tUSDT et 1 000 tUSDC de test chacun. Dans MetaMask : réseau
@@ -182,7 +192,11 @@ npm run build
 npm run db:backup
 ```
 
-À planifier régulièrement, avec la copie de `STORAGE_DIR`. Restauration : arrêter
+Installation locale : `BACKUP-KOLIS` / `RESTORE-KOLIS` sauvegardent ensemble base,
+clés de développement, stockage privé, configuration, journal de la chaîne et
+déploiement local (`docs/WINDOWS_LOCAL_SETUP.md`, § 9).
+
+En préproduction : à planifier régulièrement, avec la copie de `STORAGE_DIR`. Restauration : arrêter
 l'API, remplacer le fichier de base, redémarrer. Voir `docs/DATABASE.md`.
 
 ### Reprise de l'ancienne base (`kolis_web.db`)

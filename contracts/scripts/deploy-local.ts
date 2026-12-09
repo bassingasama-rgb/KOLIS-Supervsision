@@ -44,8 +44,8 @@ const signerKey = generatePrivateKey();
 const orderSigner = privateKeyToAccount(signerKey);
 const arbitrators = [acct(4), acct(5), acct(6)];
 
-const usdt = await deploy('KolisTestStablecoin', ['KOLIS TEST USDT (local, sans valeur)', 'tUSDT', 18]);
-const usdc = await deploy('KolisTestStablecoin', ['KOLIS TEST USDC (local, sans valeur)', 'tUSDC', 18]);
+const usdt = await deploy('KolisTestStablecoin', ['KOLIS tUSDT BEP20 (TEST — sans valeur réelle)', 'tUSDT', 18]);
+const usdc = await deploy('KolisTestStablecoin', ['KOLIS tUSDC BEP20 (TEST — sans valeur réelle)', 'tUSDC', 18]);
 const escrow = await deploy('KolisEscrowBSC', [
   usdt.address,
   usdc.address,

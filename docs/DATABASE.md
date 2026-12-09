@@ -2,7 +2,7 @@
 
 ## Choix
 
-- **SQLite** via le module intégré `node:sqlite` (Node ≥ 22.12) : aucune dépendance
+- **SQLite** via le module intégré `node:sqlite` (Node ≥ 22.13, sans option expérimentale) : aucune dépendance
   native à compiler, base unique partagée par les deux applications **à travers le
   backend uniquement** (aucun frontend n'y accède directement).
 - Mode `WAL`, `PRAGMA foreign_keys = ON`.

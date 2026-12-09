@@ -77,6 +77,11 @@ export async function indexBscNetwork(n: NetworkRuntime): Promise<number> {
   const head = await latestBlock(n);
   const safe = head - BigInt(n.confirmations) + 1n;
   let from = BigInt(cursorOf(n.id) ?? Math.max(0, n.escrowDeployBlock - 1)) + 1n;
+  if (from > head + 1n) {
+    // Chaîne plus courte que le dernier bloc indexé : elle a été réinitialisée. On ne
+    // devine rien : l'erreur est visible dans la supervision technique.
+    throw new Error(`Curseur d'indexation (bloc ${from - 1n}) au-delà de la tête de la chaîne (bloc ${head}) : la chaîne « ${n.id} » a été réinitialisée. Redéployez les contrats ou restaurez l'état de la chaîne.`);
+  }
   let added = 0;
   try {
     while (from <= safe) {

@@ -640,7 +640,7 @@ function PaymentPanel({ o }: { o: OrderDetailData }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {payment.isTestToken && <Alert tone="warning" title="Réseau de test">Ce paiement utilise un jeton de TEST sans valeur réelle ({payment.networkLabel}).</Alert>}
+          {payment.isTestToken && <Alert tone="warning" title="Réseau de test">Jeton « TEST — sans valeur réelle » ({payment.networkLabel}). Aucun fonds réel n'est utilisé.</Alert>}
           <DefinitionList
             items={[
               ['Action', 'Dépôt dans le contrat de séquestre'],

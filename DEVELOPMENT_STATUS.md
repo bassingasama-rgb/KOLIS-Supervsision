@@ -57,15 +57,23 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 | 14 | Import des anciennes données | TERMINÉ | `npm run db:import-legacy` ; `legacy-import.test.ts` ; exécuté sur l'archive fournie |
 | 14 | Récupération contrôlée du propriétaire | TERMINÉ | `npm run admin:recover-owner` ; `finalisation.test.ts` |
 | 13 | Documentation (README, API, DATABASE, SECURITY, BLOCKCHAIN, TESTING, DEPLOYMENT, CHANGELOG) | TERMINÉ | reflète le code au 9 décembre 2026 |
+| 15 | Installation locale permanente (gestionnaire `scripts/kolis-local.mjs`, dossier `windows\`) | TERMINÉ (Linux) · Windows À VALIDER | install / start / stop / restart / status / test / backup / restore exécutés sous Linux ; `.cmd`/`.ps1` contrôlés mais non exécutés sous Windows (`docs/WINDOWS_LOCAL_SETUP.md` § 14) |
+| 15 | Chaîne locale persistante (journal + rejeu vérifié) | TERMINÉ | `contracts/scripts/persistent-chain.cjs` ; persistance, arrêt brutal, journal tronqué/falsifié vérifiés |
+| 15 | Comptes et administrateurs de démonstration | TERMINÉ | `DEMO-USERS-KOLIS`, `DEMO-ADMINS-KOLIS` exécutés ; permissions vérifiées |
+| 15 | Guides `docs/WINDOWS_LOCAL_SETUP.md`, `docs/TEST_GUIDE_LOCAL.md` | TERMINÉ | — |
 
 ### Derniers résultats de tests réellement exécutés
 
 Exécution du 9 décembre 2026 :
 
+Campagne `node scripts/kolis-local.mjs test` (rapport `tests-20261209-163224`) :
+
+- `npm run typecheck` : sans erreur.
+- `npm run test:local` (gestionnaire local) : 4/4 réussis.
 - `npm run test -w @kolis/contracts` : 65/65 réussis.
-- `npm run test -w @kolis/api` : 66/66 réussis.
+- `npm run test -w @kolis/api` : 68/68 réussis.
 - `npm run test:e2e` : 20/20 étapes réussies (chaîne locale, navigateur réel).
-- `npm run typecheck` : sans erreur ; `npm audit --omit=dev` : 0 vulnérabilité.
+- `npm run build` : réussi ; `npm audit --omit=dev` : 0 vulnérabilité.
 
 ### Problèmes connus
 
@@ -79,6 +87,8 @@ Exécution du 9 décembre 2026 :
 
 | Tâche | Priorité | Blocage |
 |---|---|---|
+| Validation réelle des scripts `windows\*.cmd` sur le PC du propriétaire | haute | machine Windows (procédure : `docs/WINDOWS_LOCAL_SETUP.md` § 14) |
+| Bouton « remboursement à l'expiration d'un litige » (`refundOnDisputeTimeout`) dans l'interface | basse | — (fonction du contrat testée) |
 | Déploiement et essais réels sur BSC Testnet | haute | clé + tBNB |
 | Déploiement TRON Nile (`npm run deploy:tron-nile -w @kolis/contracts`) + essais réels du client TRON | haute | clé + TRX de test, adresses de gouvernance et d'arbitres |
 | Tests navigateur dédiés : réinitialisation du mot de passe, formulaire KYC, éditeur d'annonces, remboursement vendeur | moyenne | — |
@@ -117,3 +127,12 @@ Exécution du 9 décembre 2026 :
   décimales TRON et script de déploiement Nile testés hors réseau ; zod 4 ;
   e2e 20/20. Testnets publics : accès réseau vérifiés, bloqués par les clés et fonds
   de test.
+- **2026-12-09 (installation locale permanente)** : gestionnaire Node unique
+  (`scripts/kolis-local.mjs`) et lanceurs `windows\*.cmd` (installation idempotente,
+  démarrage/arrêt sans doublon ni arrêt de processus étrangers, état, tests avec
+  rapport horodaté, sauvegarde/restauration confirmée) ; chaîne Hardhat locale
+  **persistante** par journal et rejeu vérifié bloc par bloc ; réinitialisation de chaîne
+  uniquement avec confirmation et archivage, sans toucher à la base ; curseur
+  d'indexation recalé après déploiement ; jetons libellés « TEST — sans valeur
+  réelle » ; comptes et administrateurs de démonstration. Vérifié sous Linux ;
+  non exécuté sous Windows.

@@ -12,6 +12,9 @@ apps/api/backups/
 contracts/artifacts/
 contracts/cache/
 config/networks/local.deployed.json
+# Installation locale permanente (chaîne persistante, journaux, sauvegardes, rapports)
+# — contient des clés de développement : ne jamais publier.
+kolis-local/
 playwright-report/
 test-results/
 .DS_Store

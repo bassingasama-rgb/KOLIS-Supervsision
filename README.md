@@ -18,9 +18,28 @@ marketplace, paiements en stablecoins déposés dans un **séquestre non-custodi
 > qu'avec l'autorisation explicite du propriétaire, après audit indépendant et revue
 > réglementaire. Actifs autorisés : USDT BEP20, USDC BEP20, USDT TRC20 — et aucun autre.
 
+## Installation locale permanente sur Windows (recommandé)
+
+Dans le dossier `windows\` :
+
+1. **`INSTALL-KOLIS.cmd`** — une seule fois (idempotent : peut être relancé sans
+   rien perdre). Propose la création du propriétaire (Super Admin) et des raccourcis
+   sur le Bureau.
+2. **`START-KOLIS.cmd`** — chaque jour : démarre la blockchain locale de TEST
+   persistante, l'API, KOLIS-BF et l'ADMIN, puis ouvre le navigateur.
+3. **`STOP-KOLIS.cmd`** — arrête uniquement les services KOLIS et fait une sauvegarde.
+
+Aussi : `STATUS-KOLIS.cmd`, `RESTART-KOLIS.cmd`, `TEST-KOLIS.cmd`,
+`BACKUP-KOLIS.cmd`, `RESTORE-KOLIS.cmd`, comptes de démonstration. Toutes les données
+(y compris l'état de la blockchain locale) sont conservées entre deux démarrages et
+après un redémarrage de Windows. Les mêmes commandes existent sous Linux/macOS :
+`node scripts/kolis-local.mjs <install|start|stop|status|test|backup|restore…>`.
+
+Guide complet : `docs/WINDOWS_LOCAL_SETUP.md` · guide de test : `docs/TEST_GUIDE_LOCAL.md`.
+
 ## Prérequis
 
-- Node.js **22.12 ou plus récent** (la base SQLite est intégrée à Node : rien d'autre à installer).
+- Node.js **22.13 ou plus récent (22 LTS ou 24 LTS recommandées)** (la base SQLite est intégrée à Node : rien d'autre à installer).
 - Pour le test de bout en bout uniquement : Playwright + Chromium
   (`npm i -D playwright && npx playwright install chromium`).
 
@@ -89,8 +108,9 @@ Le déploiement compile d'abord les contrats. Mettez ensuite `KOLIS_NETWORKS=loc
 dans `apps/api/.env` et relancez `npm run dev`. Les comptes de test Hardhat 1 et 2
 reçoivent 1 000 tUSDT et 1 000 tUSDC de test.
 
-La chaîne locale repart de zéro à chaque redémarrage de `npm run chain:local` :
-relancez alors `npm run contracts:deploy:local` (les adresses restent identiques).
+La chaîne `npm run chain:local` repart de zéro à chaque redémarrage : relancez alors
+`npm run contracts:deploy:local`. Pour une chaîne **persistante** (état conservé, aucun
+redéploiement), utilisez `START-KOLIS.cmd` / `node scripts/kolis-local.mjs start`.
 
 ### Vérifier que tout tourne
 
@@ -119,13 +139,10 @@ Remarques :
 
 ### Windows
 
-Les commandes npm et les scripts du projet sont écrits pour fonctionner aussi sous
-Windows (PowerShell), mais n'ont **pas encore été exécutés sur une machine Windows**.
-Seule différence connue : la copie du modèle de configuration se fait avec :
-
-```powershell
-Copy-Item apps/api/.env.example apps/api/.env
-```
+Utilisez les scripts du dossier `windows\` (voir plus haut et
+`docs/WINDOWS_LOCAL_SETUP.md`). Ils ont été conçus et vérifiés (syntaxe, logique
+exécutée sous Linux) mais **pas encore exécutés sur une machine Windows** : la procédure
+de validation est au § 14 de ce guide.
 
 ## Tests
 
@@ -138,7 +155,9 @@ npm run test:e2e
 ```
 
 `npm test` exécute les tests des contrats et de l'API ; `npm run test:e2e` pilote
-un vrai navigateur sur les deux applications avec une chaîne locale. Détail et
+un vrai navigateur sur les deux applications avec une chaîne locale ;
+`npm run test:local` teste le gestionnaire local. Campagne complète avec rapport
+horodaté : `windows\TEST-KOLIS.cmd` (ou `node scripts/kolis-local.mjs test`). Détail et
 derniers résultats : `docs/TESTING.md`.
 
 ## Documentation
@@ -152,5 +171,7 @@ derniers résultats : `docs/TESTING.md`.
 | `docs/BLOCKCHAIN.md` | réseaux, jetons, contrats, arbitrage |
 | `docs/TESTING.md` | stratégie et résultats réels des tests |
 | `docs/DEPLOYMENT.md` | installation, configuration, déploiement |
+| `docs/WINDOWS_LOCAL_SETUP.md` | installation locale permanente, persistance, sauvegardes |
+| `docs/TEST_GUIDE_LOCAL.md` | guide de test manuel des deux applications et du séquestre |
 | `CHANGELOG.md` | changements importants |
 | `DEVELOPMENT_STATUS.md` | état d'avancement et dépendances externes |

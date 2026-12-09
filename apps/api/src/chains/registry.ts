@@ -149,6 +149,18 @@ export function registerNetwork(rt: NetworkRuntime): NetworkRuntime {
       }
     }
     if (rt.escrowAddress) {
+      // Nouveau contrat de séquestre sur ce réseau (ex. chaîne locale recréée) : l'indexation
+      // repart du bloc de déploiement du nouveau contrat au lieu de l'ancien curseur.
+      const previous = db().one<{ address: string }>('SELECT address FROM escrow_contracts WHERE network_id = ? AND active = 1', rt.id);
+      if (previous && previous.address !== rt.escrowAddress && rt.family === 'BSC') {
+        db().run(
+          'UPDATE indexer_cursors SET last_block = ?, updated_at = ?, last_error = ? WHERE network_id = ?',
+          Math.max(0, rt.escrowDeployBlock - 1),
+          now,
+          `Contrat de séquestre remplacé (${previous.address} → ${rt.escrowAddress}) : indexation reprise au bloc ${rt.escrowDeployBlock}.`,
+          rt.id
+        );
+      }
       db().run('UPDATE escrow_contracts SET active = 0, updated_at = ? WHERE network_id = ? AND address <> ?', now, rt.id, rt.escrowAddress);
       db().run(
         `INSERT INTO escrow_contracts (id, network_id, address, deployed_block, version, active, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?)

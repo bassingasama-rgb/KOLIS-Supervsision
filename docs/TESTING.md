@@ -26,6 +26,15 @@ npm run test:e2e
 npm run typecheck
 ```
 
+```bash
+npm run test:local
+```
+
+Campagne complète avec rapport horodaté (`kolis-local/reports/tests-<date>/RAPPORT.md`) :
+`windows\TEST-KOLIS.cmd` ou `node scripts/kolis-local.mjs test` — TypeScript, gestionnaire
+local, contrats, API, bout en bout, builds de production, `npm audit --omit=dev`
+(bloquant) et `npm audit` (informatif). Une étape impossible est notée « NON EXÉCUTÉ ».
+
 ## 1. Contrats — `contracts/test` (Hardhat, EVM locale)
 
 Une même suite (`escrow.suite.ts`) est exécutée contre `KolisEscrowBSC` **et**
@@ -65,8 +74,17 @@ contre Nile.
 | `legacy-import.test.ts` | import de l'ancienne base : simulation sans écriture, application, idempotence, comptes administrateurs et wallets archivés seulement, secrets masqués, archive immuable |
 | `finalisation.test.ts` | vérification et renvoi des codes, sessions et MFA des utilisateurs, profil vendeur public, notifications, filtres d'historique, accusés de lecture, signalement d'un message et consultation justifiée, codes de secours, sessions administrateurs, récupération contrôlée du propriétaire, sauvegarde, messages de validation en français |
 | `disputes-timeout.test.ts` | demande de compléments, note interne invisible des parties, remboursement à l'expiration d'un litige sans décision (temps de chaîne avancé de 30 jours) |
+| `local-chain-reset.test.ts` | contrat de séquestre remplacé : curseur d'indexation ramené au bloc de déploiement ; curseur au-delà de la tête de chaîne (chaîne réinitialisée) : erreur explicite au lieu d'un silence |
 
-**Résultat (9 décembre 2026) : 66 tests, 66 réussis, 0 échec.**
+**Résultat (9 décembre 2026) : 68 tests, 68 réussis, 0 échec.**
+
+### Gestionnaire local — `scripts/local/process-match.test.mjs`
+
+Identification des processus KOLIS à partir de sorties **réelles** de PowerShell
+(`Get-CimInstance`, JSON avec BOM, objet seul ou tableau, ligne de commande absente),
+de `netstat -ano` (y compris en allemand : `ABHÖREN`, port 85450 ≠ 8545) et de `ps` :
+chemin avec espaces et accents, autre projet Vite, `apps\web2` distinct de `apps\web`.
+**Résultat : 4 tests, 4 réussis.**
 
 ## 3. Bout en bout — `scripts/e2e.mjs`
 
@@ -131,6 +149,30 @@ inaccessible tant que le téléphone n'était pas vérifié (le serveur, lui, ac
 seul canal) ; adresse de livraison obligatoire non signalée comme telle ; astérisque
 « obligatoire » lu par les lecteurs d'écran ; lancement de `npx` incompatible Windows.
 
+## 4 bis. Installation locale permanente (9 décembre 2026)
+
+Gestionnaire `scripts/kolis-local.mjs` et chaîne persistante, exécutés sous **Linux**
+(Node 22.23) dans une copie du projet placée dans un chemin avec espaces
+(`…/Mes Projets/KOLIS BF`). Scénarios et résultats détaillés :
+`docs/WINDOWS_LOCAL_SETUP.md`, § 13. En résumé, tous réussis : installation et
+réinstallation idempotente ; démarrage, démarrage répété sans doublon ; persistance
+complète après arrêt (paiement de 21 tUSDT dans le séquestre, puis libération on-chain
+après redémarrage) ; arrêt brutal ; seconde instance de chaîne refusée ; journal tronqué
+réparé ; journal falsifié refusé sans modification ; processus étranger épargné ;
+conflit de port ; sauvegarde, restauration avec confirmation ; réinitialisation de
+chaîne avec confirmation sans toucher la base ; avancement du temps ; avertissement de
+version de Hardhat ; comptes et administrateurs de démonstration (permissions vérifiées).
+
+Campagne `node scripts/kolis-local.mjs test` (rapport `tests-20261209-163224`) :
+TypeScript ✔, gestionnaire local 4/4, contrats 65/65, API 68/68, bout en bout 20/20,
+builds ✔, `npm audit --omit=dev` 0 vulnérabilité ; `npm audit` complet (informatif) :
+17 alertes dans les outils de développement (Hardhat et dépendances), aucune dans le
+code livré.
+
+**Non exécuté** : les fichiers `windows\*.cmd` et `create-shortcuts.ps1` sur Windows.
+Contrôlés : analyse syntaxique PowerShell 7 (0 erreur), CRLF et encodage, relecture.
+Procédure de validation : `docs/WINDOWS_LOCAL_SETUP.md`, § 14.
+
 ## 5. Vérification des types
 
 `npm run typecheck` : `shared`, `ui`, `api`, `web`, `admin`, `contracts` — sans erreur.
@@ -147,6 +189,6 @@ seul canal) ; adresse de livraison obligatoire non signalée comme telle ; asté
 | Orange Money, Moov Money, Wave | non intégré (« Non configuré ») | API, contrats et identifiants des opérateurs |
 | WalletConnect | non testé | `projectId` WalletConnect |
 | Parcours KOLIS-BF hors litige en navigateur (livraison confirmée, remboursement) | couverts par les tests API, pas par le test e2e | — |
-| Installation sur un PC Windows | non exécutée | machine Windows du propriétaire |
+| Scripts `windows\*.cmd` sur un PC Windows | non exécutés (logique vérifiée sous Linux, syntaxe contrôlée) | machine Windows du propriétaire — procédure : `docs/WINDOWS_LOCAL_SETUP.md` § 14 |
 | Paiement avec une vraie extension MetaMask | non exécuté (wallet injecté) | navigateur avec MetaMask |
 | Audit de sécurité indépendant | non réalisé | prestataire externe |
