@@ -332,3 +332,27 @@ describe('Sauvegarde de la base', () => {
     copy.close();
   });
 });
+
+describe('Validation des entrées (zod 4)', () => {
+  test('messages en français, par champ, et types stricts', async () => {
+    resetRateLimits();
+    const c = new Client(srv.base);
+    const r = await c.post('/api/auth/register', { email: 'pas-un-email', phone: '+22670123456', firstName: '   ', lastName: 'Test', password: 'MotDePasse123', passwordConfirm: 'Autre123456', acceptTerms: false });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error.code, 'VALIDATION_ERROR');
+    const f = r.body.error.details.fields;
+    assert.equal(f.email, 'Adresse e-mail invalide.');
+    assert.match(f.firstName, /^Au moins \d+ caractère/);
+    assert.equal(f.acceptTerms, 'Vous devez accepter les conditions d\'utilisation.');
+    assert.equal((await c.post('/api/auth/register', {})).body.error.details.fields.email, 'Champ obligatoire.');
+    assert.equal((await c.post('/api/auth/register', { email: 42 })).body.error.details.fields.email, 'Format invalide.');
+    const u = await registerUser(srv.base);
+    const q = await u.client.get('/api/orders?filter=INCONNU&pageSize=500');
+    assert.equal(q.body.error.details.fields.filter, 'Valeur non autorisée.');
+    assert.equal(q.body.error.details.fields.pageSize, 'Valeur maximale : 100.');
+    // Coercition des paramètres d'URL et valeurs par défaut.
+    const ok = await u.client.get('/api/orders?page=1');
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.pageSize, 20);
+  });
+});

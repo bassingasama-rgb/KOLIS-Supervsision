@@ -3,18 +3,18 @@
  * format d'erreur unique.
  */
 import type { NextFunction, Request, Response } from 'express';
-import { z, type ZodTypeAny } from 'zod';
+import { z } from 'zod';
 import { AppError, badRequest, forbidden } from '../lib/errors.ts';
 import { config } from '../config.ts';
 
 /* ---------------------------------------------------------------- Validation */
 
-export function validate<S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
+export function validate<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
   const r = schema.safeParse(data);
   if (!r.success) {
     const fields: Record<string, string> = {};
     for (const issue of r.error.issues) {
-      const key = issue.path.join('.') || '_';
+      const key = issue.path.map(String).join('.') || '_';
       if (!fields[key]) fields[key] = issue.message;
     }
     throw badRequest('VALIDATION_ERROR', 'Certaines informations sont invalides.', { fields });
@@ -22,21 +22,26 @@ export function validate<S extends ZodTypeAny>(schema: S, data: unknown): z.infe
   return r.data;
 }
 
-/** Messages Zod en français pour les cas courants. */
-z.setErrorMap((issue, ctx) => {
-  switch (issue.code) {
-    case 'invalid_type':
-      return { message: issue.received === 'undefined' ? 'Champ obligatoire.' : 'Format invalide.' };
-    case 'too_small':
-      return { message: issue.type === 'string' ? `Au moins ${issue.minimum} caractère(s).` : `Valeur minimale : ${issue.minimum}.` };
-    case 'too_big':
-      return { message: issue.type === 'string' ? `Au plus ${issue.maximum} caractère(s).` : `Valeur maximale : ${issue.maximum}.` };
-    case 'invalid_string':
-      return { message: issue.validation === 'email' ? 'Adresse e-mail invalide.' : 'Format invalide.' };
-    case 'invalid_enum_value':
-      return { message: 'Valeur non autorisée.' };
-    default:
-      return { message: ctx.defaultError };
+/**
+ * Messages Zod en français pour les cas courants (zod 4 : `z.config({ customError })`).
+ * Un message défini sur le schéma lui-même reste prioritaire.
+ */
+z.config({
+  customError: (issue) => {
+    switch (issue.code) {
+      case 'invalid_type':
+        return issue.input === undefined ? 'Champ obligatoire.' : 'Format invalide.';
+      case 'too_small':
+        return issue.origin === 'string' ? `Au moins ${issue.minimum} caractère(s).` : `Valeur minimale : ${issue.minimum}.`;
+      case 'too_big':
+        return issue.origin === 'string' ? `Au plus ${issue.maximum} caractère(s).` : `Valeur maximale : ${issue.maximum}.`;
+      case 'invalid_format':
+        return issue.format === 'email' ? 'Adresse e-mail invalide.' : 'Format invalide.';
+      case 'invalid_value':
+        return 'Valeur non autorisée.';
+      default:
+        return undefined;
+    }
   }
 });
 

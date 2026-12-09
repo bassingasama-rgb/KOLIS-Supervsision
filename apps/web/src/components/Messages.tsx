@@ -37,7 +37,9 @@ export function OrderMessages({ orderId, viewerId }: { orderId: string; viewerId
       toast('success', 'Message signalé à la modération.');
     }
   });
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'nearest' }), [q.data?.messages.length]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ block: 'nearest' });
+  }, [q.data?.messages.length]);
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <Alert tone="danger">{errorMessage(q.error)}</Alert>;
   return (

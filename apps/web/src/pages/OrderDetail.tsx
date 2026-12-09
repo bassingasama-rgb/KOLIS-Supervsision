@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, ExternalLink, Gavel, PackageCheck, ShieldCheck, Truck, Undo2, Wallet } from 'lucide-react';
 import { DELIVERY_STATUS_LABEL, DISPUTE_REASONS, DISPUTE_REASON_LABEL, DISPUTE_STATUS_LABEL, ESCROW_STATUS_LABEL, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '@kolis/shared';
@@ -99,7 +99,9 @@ const ACTOR_LABEL: Record<string, string> = { BUYER: 'Acheteur', SELLER: 'Vendeu
 export function OrderDetailPage() {
   const { id = '' } = useParams();
   const me = useAuth().me?.user;
-  const [tab, setTab] = useState<'suivi' | 'messages'>('suivi');
+  // Les notifications « Nouveau message » pointent vers ?tab=messages.
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'suivi' | 'messages'>(params.get('tab') === 'messages' ? 'messages' : 'suivi');
   const q = useQuery({ queryKey: ['order', id], queryFn: () => api.get<{ order: OrderDetailData }>(`/api/orders/${id}`).then((r) => r.order), refetchInterval: 30_000 });
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;

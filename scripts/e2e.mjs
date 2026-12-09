@@ -390,6 +390,30 @@ async function main() {
   await v.api.post(`/api/orders/${order.id}/delivery`, { status: 'SHIPPED', carrier: 'Transporteur test', trackingNumber: 'E2E-0001' });
   s.ok();
 
+  /* ---- Messagerie : accusé de lecture, signalement, consultation encadrée */
+  s = step('Messagerie : « Lu », signalement d\'un message, consultation justifiée par l\'administration');
+  const suspicious = 'Payez-moi plutôt hors plateforme, ce sera plus rapide.';
+  await v.api.post(`/api/orders/${order.id}/messages`, { body: suspicious });
+  await p.goto(`${WEB}/app/orders/${order.id}?tab=messages`);
+  await p.getByText(suspicious).waitFor();
+  await seller.page.goto(`${WEB}/app/orders/${order.id}?tab=messages`);
+  await seller.page.getByText('Lu', { exact: true }).waitFor({ timeout: 20_000 });
+  await p.getByRole('button', { name: 'Signaler ce message' }).click();
+  const reportDialog = p.locator('dialog[open]').filter({ hasText: 'Signaler' });
+  await reportDialog.getByLabel('Précisions').fill('Demande de paiement hors séquestre.');
+  await reportDialog.getByRole('button', { name: 'Envoyer le signalement' }).click();
+  await reportDialog.waitFor({ state: 'hidden' });
+  await owner.page.goto(`${ADMIN}/reports?targetType=MESSAGE`);
+  if (await owner.page.getByText(suspicious).isVisible()) throw new Error('Le contenu du message est visible sans consultation justifiée.');
+  await owner.page.getByRole('button', { name: 'Consulter le message' }).first().click();
+  const consultDialog = owner.page.locator('dialog[open]').filter({ hasText: 'Message signalé' });
+  await consultDialog.getByLabel('Motif de la consultation').fill('Signalement de paiement hors séquestre (E2E).');
+  await consultDialog.getByRole('button', { name: 'Consulter' }).click();
+  await consultDialog.getByText(suspicious).waitFor();
+  await shot(owner.page, '03b-message-signale');
+  await consultDialog.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+  s.ok('« Lu » affiché, message révélé seulement après motif');
+
   /* ---- Litige ouvert par l'acheteur et enregistré par le contrat */
   s = step('Acheteur : litige déposé puis signé en chaîne (fonds bloqués dans le séquestre d\'origine)');
   await p.goto(`${WEB}/app/orders/${order.id}`);

@@ -55,7 +55,7 @@ const registerSchema = z
     phone: phoneSchema,
     password: passwordSchema,
     passwordConfirm: z.string(),
-    acceptTerms: z.literal(true, { errorMap: () => ({ message: 'Vous devez accepter les conditions d\'utilisation.' }) })
+    acceptTerms: z.literal(true, { error: 'Vous devez accepter les conditions d\'utilisation.' })
   })
   .refine((d) => d.password === d.passwordConfirm, { path: ['passwordConfirm'], message: 'Les mots de passe ne correspondent pas.' })
   .refine((d) => !d.password.toLowerCase().includes(d.email.split('@')[0]!.toLowerCase()), {
