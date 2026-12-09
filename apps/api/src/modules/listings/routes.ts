@@ -260,6 +260,11 @@ sellerRouter.get('/', (req, res) => {
   res.json({ items: rows.map((r) => ({ ...serializeListing(r), moderationReason: r.moderation_reason })), total, page: q.page, pageSize: q.pageSize });
 });
 
+sellerRouter.get('/:id', (req, res) => {
+  const row = ownListing(req);
+  res.json({ listing: detail(loadJoined(row.id)!) });
+});
+
 sellerRouter.post('/', (req, res) => {
   const u = currentUser(req);
   hit(`listing-create:${u.id}`, 30, 3_600_000);

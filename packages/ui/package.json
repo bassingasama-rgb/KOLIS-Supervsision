@@ -1,0 +1,28 @@
+{
+  "name": "@kolis/ui",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Identité visuelle et composants communs de KOLIS-BF et KOLIS SUPERVISION ADMIN (aucune logique métier).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css",
+    "./logo.svg": "./src/logo.svg"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@kolis/shared": "*",
+    "lucide-react": "^0.577.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "typescript": "^5.7.3"
+  }
+}

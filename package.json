@@ -6,6 +6,7 @@
   "description": "KOLIS-BF (application publique) et KOLIS SUPERVISION ADMIN (application privée) — backend central, base commune, escrow BSC et TRON (testnets).",
   "workspaces": [
     "packages/shared",
+    "packages/ui",
     "apps/api",
     "apps/web",
     "apps/admin",

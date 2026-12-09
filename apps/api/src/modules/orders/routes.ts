@@ -526,7 +526,12 @@ export function orderDetail(orderId: string, viewerId: string) {
       fundingTxHash: tx.funding_tx_hash,
       fundingTxUrl: explorerTxLink(tx.network_id, tx.funding_tx_hash),
       settlementTxHash: tx.settlement_tx_hash,
-      settlementTxUrl: explorerTxLink(tx.network_id, tx.settlement_tx_hash)
+      settlementTxUrl: explorerTxLink(tx.network_id, tx.settlement_tx_hash),
+      /** Contexte nécessaire aux parties pour signer elles-mêmes les actions du séquestre. */
+      chain: (() => {
+        const n = tx.network_id ? getNetwork(tx.network_id) : undefined;
+        return n ? { family: n.family, networkId: n.id, networkLabel: n.label, chainId: n.chainId.toString(), escrowAddress: n.escrowAddress, isTestnet: n.isTestnet } : null;
+      })()
     },
     delivery: delivery
       ? { carrier: delivery.carrier, trackingNumber: delivery.tracking_number, shippedAt: delivery.shipped_at, inTransitAt: delivery.in_transit_at, deliveredAt: delivery.delivered_at, note: delivery.delivery_note }

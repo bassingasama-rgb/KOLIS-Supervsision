@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import '@kolis/ui/theme.css';
+/* Les composants partagés vivent hors de ce projet : Tailwind doit aussi les analyser. */
+@source '../../../packages/ui/src';
