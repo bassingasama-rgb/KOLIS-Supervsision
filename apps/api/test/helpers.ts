@@ -88,6 +88,8 @@ export function uniq(): number {
 
 /** Inscription + vérification e-mail et téléphone via l'API. */
 export async function registerUser(base: string, opts: { firstName?: string; lastName?: string } = {}) {
+  // Toutes les inscriptions de test viennent de 127.0.0.1 : on remet à zéro le compteur par IP.
+  resetRateLimits();
   const n = uniq();
   const c = new Client(base);
   const email = `user${n}.${Date.now()}@example.test`;
@@ -162,4 +164,14 @@ export async function createAdminWithRoles(base: string, owner: Owner, roleKeys:
 /** Fichier image factice mais au format reconnu (signature PNG) — contenu unique à chaque appel. */
 export function fakePng(): string {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(64)]).toString('base64');
+}
+
+/**
+ * Utilisateur vérifié pour les tests marchands. Le parcours KYC complet est testé
+ * dans kyc.test.ts ; ici, l'approbation est posée directement (fixture de test).
+ */
+export async function verifiedUser(base: string, firstName = 'Awa') {
+  const u = await registerUser(base, { firstName });
+  db().run("UPDATE users SET kyc_status = 'APPROVED' WHERE id = ?", u.id);
+  return u;
 }

@@ -45,4 +45,11 @@ for (const g of groups) {
     }
   }
 }
+// ABI consommées par le backend (copie versionnée : le backend ne dépend pas de ce paquet à l'exécution).
+const ABI_DIR = resolve(ROOT, '..', 'apps', 'api', 'src', 'chains', 'abi');
+mkdirSync(ABI_DIR, { recursive: true });
+for (const name of ['KolisEscrowBSC', 'KolisEscrowTRON', 'KolisTestStablecoin']) {
+  const a = JSON.parse(readFileSync(join(OUT, `${name}.json`), 'utf8'));
+  writeFileSync(join(ABI_DIR, `${name}.ts`), `/* Généré par contracts/scripts/compile.ts — ne pas modifier. */\nexport const ${name}Abi = ${JSON.stringify(a.abi, null, 2)} as const;\n`);
+}
 console.log(`✔ ${count} contrats compilés (solc ${solc.version()}) → artifacts/`);

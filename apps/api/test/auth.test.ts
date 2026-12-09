@@ -74,6 +74,16 @@ describe('Authentification utilisateur (KOLIS-BF)', () => {
     assert.equal(relog.status, 200);
   });
 
+  test('limitation de débit des inscriptions par adresse IP', async () => {
+    const c = new Client(srv.base);
+    const statuses: number[] = [];
+    for (let i = 0; i < 15; i++) {
+      const r = await c.post('/api/auth/register', { email: `flood${i}@example.test`, phone: `+2267055${String(i).padStart(4, '0')}`, firstName: 'F', lastName: 'L', password: 'MotDePasse123', passwordConfirm: 'MotDePasse123', acceptTerms: true });
+      statuses.push(r.status);
+    }
+    assert.ok(statuses.includes(429), `429 attendu, obtenu ${statuses.join(',')}`);
+  });
+
   test('protection CSRF : en-tête client et origine', async () => {
     const res1 = await fetch(`${srv.base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     assert.equal(res1.status, 403);

@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
     { upToCents: 1000, feeCents: 10 },
     { upToCents: null, feeCents: 100 }
   ],
+  /** Taux indicatif de conversion des prix affichés en XOF vers le prix stablecoin (XOF pour 1 USD). */
+  'pricing.xofPerUsd': 600,
   'marketplace.maxImagesPerListing': 6,
   'kyc.maxSubmissionsPerDay': 3
 };
