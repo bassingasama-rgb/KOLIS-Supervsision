@@ -1,0 +1,24 @@
+{
+  "name": "@kolis/contracts",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Contrats escrow KOLIS — BNB Smart Chain (USDT/USDC BEP20) et TRON (USDT TRC20). TESTNETS uniquement.",
+  "scripts": {
+    "compile": "tsx scripts/compile.ts",
+    "test": "tsx scripts/compile.ts && node --import tsx --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "chain:local": "tsx scripts/local-chain.ts",
+    "deploy:local": "tsx scripts/deploy-local.ts",
+    "deploy:bsc-testnet": "tsx scripts/deploy-bsc-testnet.ts",
+    "deploy:tron-nile": "tsx scripts/deploy-tron-nile.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "hardhat": "^2.22.18",
+    "solc": "0.8.28",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "viem": "^2.23.0",
+    "@types/node": "^22.13.4"
+  }
+}

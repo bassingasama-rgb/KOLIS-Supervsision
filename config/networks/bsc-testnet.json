@@ -1,0 +1,17 @@
+{
+  "id": "bsc-testnet",
+  "family": "BSC",
+  "label": "BNB Smart Chain Testnet",
+  "isTestnet": true,
+  "enabled": true,
+  "chainId": 97,
+  "rpcUrl": "https://bsc-testnet-rpc.publicnode.com",
+  "explorerTxUrl": "https://testnet.bscscan.com/tx/{tx}",
+  "explorerAddressUrl": "https://testnet.bscscan.com/address/{address}",
+  "confirmations": 6,
+  "escrow": { "address": null, "deployBlock": null },
+  "tokens": {
+    "USDT_BEP20": { "address": null, "decimals": 18, "isTestToken": true, "note": "Jeton de TEST KOLIS (sans valeur) à déployer : aucun USDT officiel n'existe sur BSC Testnet." },
+    "USDC_BEP20": { "address": null, "decimals": 18, "isTestToken": true, "note": "Jeton de TEST KOLIS (sans valeur) à déployer : aucun USDC officiel n'existe sur BSC Testnet." }
+  }
+}

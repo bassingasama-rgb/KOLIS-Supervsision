@@ -1,0 +1,16 @@
+{
+  "id": "tron-nile",
+  "family": "TRON",
+  "label": "TRON Nile Testnet",
+  "isTestnet": true,
+  "enabled": true,
+  "chainId": 3448148188,
+  "apiUrl": "https://nile.trongrid.io",
+  "explorerTxUrl": "https://nile.tronscan.org/#/transaction/{tx}",
+  "explorerAddressUrl": "https://nile.tronscan.org/#/address/{address}",
+  "confirmations": 19,
+  "escrow": { "address": null, "deployBlock": null },
+  "tokens": {
+    "USDT_TRC20": { "address": null, "decimals": 6, "isTestToken": true, "note": "Jeton de TEST (sans valeur) : adresse à renseigner après déploiement ou vérification sur Nile." }
+  }
+}

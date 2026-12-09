@@ -1,0 +1,19 @@
+{
+  "_avertissement": "DÉSACTIVÉ. Aucun déploiement ni paiement Mainnet sans autorisation explicite du propriétaire du projet, audit de sécurité indépendant, revue réglementaire et plan d'incident (CLAUDE.md §13).",
+  "id": "mainnet",
+  "enabled": false,
+  "networks": {
+    "BSC": {
+      "chainId": 56,
+      "tokens": {
+        "USDT_BEP20": { "address": "0x55d398326f99059fF775485246999027B3197955", "decimals": 18, "source": "à revérifier sur bscscan.com (contrat Binance-Peg BSC-USD) avant toute activation" },
+        "USDC_BEP20": { "address": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d", "decimals": 18, "source": "à revérifier sur bscscan.com (contrat Binance-Peg USD Coin) avant toute activation" }
+      }
+    },
+    "TRON": {
+      "tokens": {
+        "USDT_TRC20": { "address": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t", "decimals": 6, "source": "à revérifier sur tronscan.org (Tether USD) avant toute activation" }
+      }
+    }
+  }
+}
