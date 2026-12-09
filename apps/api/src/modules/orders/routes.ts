@@ -339,11 +339,18 @@ router.get('/:id/payment', (req, res) => {
  * remboursement, appel). Le backend la VÉRIFIE lui-même sur la chaîne ; rien
  * n'est cru sur parole. Sans confirmation suffisante, l'indexeur prendra le relais.
  */
-router.post('/:id/tx', async (req, res) => {
-  const u = currentUser(req);
-  hit(`order-tx:${u.id}`, 60, 3_600_000);
-  const { o } = loadOrderFor(req);
-  const { txHash } = validate(z.object({ txHash: z.string().trim().min(64).max(80) }), req.body);
+export type TxSyncResult =
+  | { status: 'REVERTED' }
+  | { status: 'PENDING'; confirmations: number; required: number }
+  | { status: 'CONFIRMED'; newEvents: number };
+
+/**
+ * Vérifie en chaîne une transaction concernant le séquestre d'une commande et
+ * applique ses événements (idempotent). Utilisé par les parties (KOLIS-BF) et par
+ * l'administration (synchronisation des signatures d'arbitres). Le hash fourni
+ * n'est qu'un indice : seuls les journaux du contrat, confirmés, font foi.
+ */
+export async function syncOrderTx(o: OrderRow, txHash: string): Promise<TxSyncResult> {
   const tx = db().one<TransactionRow>('SELECT * FROM transactions WHERE order_id = ?', o.id)!;
   if (!tx.network_id) throw conflict('NO_PAYMENT', 'Aucun paiement préparé pour cette commande.');
   const n = getNetwork(tx.network_id);
@@ -356,8 +363,7 @@ router.post('/:id/tx', async (req, res) => {
   }
   if (check.status === 'reverted') {
     logOrderEvent({ orderId: o.id, type: 'TX_REVERTED', actor: 'SYSTEM', message: 'Transaction annulée par le réseau (aucun fonds déplacé).', data: { txHash } });
-    res.json({ status: 'REVERTED', order: orderDetail(o.id, u.id) });
-    return;
+    return { status: 'REVERTED' };
   }
   const relevant = check.logs.filter((l) => String(l.args.orderRef ?? '').toLowerCase() === tx.onchain_ref);
   if (check.status === 'pending' || check.confirmations < n.confirmations) {
@@ -367,12 +373,19 @@ router.post('/:id/tx', async (req, res) => {
         transition({ orderId: o.id, to: 'PAYMENT_DETECTED', actor: 'CHAIN', message: `Paiement détecté, en attente de ${n.confirmations} confirmation(s).`, data: { txHash } });
       });
     }
-    res.json({ status: 'PENDING', confirmations: check.confirmations, required: n.confirmations, order: orderDetail(o.id, u.id) });
-    return;
+    return { status: 'PENDING', confirmations: check.confirmations, required: n.confirmations };
   }
   if (!relevant.length) throw badRequest('TX_NOT_RELATED', 'Cette transaction ne concerne pas le séquestre de cette commande.');
-  const added = ingestEscrowLogs(n, relevant);
-  res.json({ status: 'CONFIRMED', newEvents: added, order: orderDetail(o.id, u.id) });
+  return { status: 'CONFIRMED', newEvents: ingestEscrowLogs(n, relevant) };
+}
+
+router.post('/:id/tx', async (req, res) => {
+  const u = currentUser(req);
+  hit(`order-tx:${u.id}`, 60, 3_600_000);
+  const { o } = loadOrderFor(req);
+  const { txHash } = validate(z.object({ txHash: z.string().trim().min(64).max(80) }), req.body);
+  const r = await syncOrderTx(o, txHash);
+  res.json({ ...r, order: orderDetail(o.id, u.id) });
 });
 
 /* --------------------------------------------------------- Actions métier */

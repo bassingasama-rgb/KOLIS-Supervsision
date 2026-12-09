@@ -56,7 +56,7 @@ export function notify(n: NotificationInput): void {
 }
 
 /** Notifie tous les administrateurs actifs disposant d'une permission donnée (ou le propriétaire). */
-export function notifyAdminsWithPermission(permission: string, n: Omit<NotificationInput, 'recipientType' | 'recipientId'>): void {
+export function notifyAdminsWithPermission(permission: string, n: Omit<NotificationInput, 'recipientType' | 'recipientId'>, exceptAdminId?: string): void {
   const admins = db().all<{ id: string }>(
     `SELECT DISTINCT a.id FROM administrators a
        LEFT JOIN administrator_roles ar ON ar.admin_id = a.id
@@ -64,5 +64,5 @@ export function notifyAdminsWithPermission(permission: string, n: Omit<Notificat
       WHERE a.status = 'ACTIVE' AND (a.is_owner = 1 OR rp.permission_key = ?)`,
     permission
   );
-  for (const a of admins) notify({ ...n, recipientType: 'ADMIN', recipientId: a.id });
+  for (const a of admins) if (a.id !== exceptAdminId) notify({ ...n, recipientType: 'ADMIN', recipientId: a.id });
 }
