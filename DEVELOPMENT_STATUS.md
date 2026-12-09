@@ -61,6 +61,7 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 | 15 | Chaîne locale persistante (journal + rejeu vérifié) | TERMINÉ | `contracts/scripts/persistent-chain.cjs` ; persistance, arrêt brutal, journal tronqué/falsifié vérifiés |
 | 15 | Comptes et administrateurs de démonstration | TERMINÉ | `DEMO-USERS-KOLIS`, `DEMO-ADMINS-KOLIS` exécutés ; permissions vérifiées |
 | 15 | Guides `docs/WINDOWS_LOCAL_SETUP.md`, `docs/TEST_GUIDE_LOCAL.md` | TERMINÉ | — |
+| 16 | Diagnostic du démarrage local (`DIAGNOSTIC-KOLIS`), contrôle des dépendances natives, vérification finale | TERMINÉ (Linux) · Windows À VALIDER | panne signalée sous Windows (interfaces 5173/5174 injoignables) : cause non encore établie faute d'accès au PC ; voir journal des sessions |
 
 ### Derniers résultats de tests réellement exécutés
 
@@ -69,7 +70,7 @@ Exécution du 9 décembre 2026 :
 Campagne `node scripts/kolis-local.mjs test` (rapport `tests-20261209-163224`) :
 
 - `npm run typecheck` : sans erreur.
-- `npm run test:local` (gestionnaire local) : 4/4 réussis.
+- `npm run test:local` (gestionnaire local et diagnostic) : 10/10 réussis.
 - `npm run test -w @kolis/contracts` : 65/65 réussis.
 - `npm run test -w @kolis/api` : 68/68 réussis.
 - `npm run test:e2e` : 20/20 étapes réussies (chaîne locale, navigateur réel).
@@ -136,3 +137,12 @@ Campagne `node scripts/kolis-local.mjs test` (rapport `tests-20261209-163224`) :
   d'indexation recalé après déploiement ; jetons libellés « TEST — sans valeur
   réelle » ; comptes et administrateurs de démonstration. Vérifié sous Linux ;
   non exécuté sous Windows.
+- **2026-12-09 (diagnostic du démarrage Windows)** : le propriétaire signale que
+  http://localhost:5173 et http://localhost:5174 ne s'ouvrent pas sur son PC Windows.
+  Aucun dossier de son PC n'était partagé avec la session (Remote Control) : la cause
+  exacte n'a pas pu être constatée sur la machine. Ajouts : diagnostic en lecture seule
+  (`DIAGNOSTIC-KOLIS.cmd`), contrôle réel des dépendances natives avant START avec
+  réparation par INSTALL, écoute de Vite fixée sur 127.0.0.1, vérification finale des
+  quatre services avant d'ouvrir le navigateur. Validés sous Linux ; à exécuter sur le
+  PC Windows.
+

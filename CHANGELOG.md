@@ -3,6 +3,23 @@
 Format inspiré de « Keep a Changelog ». Version de travail : 2.0.0 (non publiée,
 phase de test — aucun déploiement en production ni sur le Mainnet).
 
+## [Non publié] — 2026-12-09 (démarrage local : diagnostic et fiabilisation)
+
+### Ajouté
+
+- `DIAGNOSTIC-KOLIS.cmd` / `node scripts/kolis-local.mjs diagnose` : diagnostic complet en
+  lecture seule, causes probables, rapport avec secrets masqués.
+- Vérification réelle des dépendances natives (Vite/rollup, esbuild, lightningcss,
+  Tailwind, Hardhat) avant START ; réparation automatique par INSTALL.
+- Vérification finale des quatre services avant l'ouverture du navigateur.
+- Tests `scripts/local/diagnostics.test.mjs` (6).
+
+### Modifié
+
+- KOLIS-BF et l'ADMIN écoutent explicitement sur `127.0.0.1` lorsqu'ils sont lancés par
+  le gestionnaire (contrôle de disponibilité sur la même adresse).
+- Journaux des services sans codes couleur (`NO_COLOR`).
+
 ## [Non publié] — 2026-12-09 (installation locale permanente)
 
 ### Ajouté

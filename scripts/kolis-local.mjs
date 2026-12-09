@@ -17,7 +17,7 @@
  *
  * Aucune dépendance en dehors de Node.js (≥ 22.13) et des modules du projet.
  */
-import { execFile, spawn } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   closeSync,
@@ -35,10 +35,12 @@ import {
   writeSync
 } from 'node:fs';
 import { connect } from 'node:net';
+import { arch, release, type as osType, version as osVersion } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseEnv, promisify } from 'node:util';
+import { NATIVE_PROBE, describeEnv, maskSecrets, probableCauses, riskyPathChars, stripAnsi } from './local/diagnostics.mjs';
 import { matchesMarkers, parseNetstatListener, parsePsOutput, parseWindowsProcessJson, rootProcesses } from './local/process-match.mjs';
 
 const execFileP = promisify(execFile);
@@ -85,6 +87,12 @@ const URLS = {
   web: `http://localhost:${PORTS.web}`,
   admin: `http://localhost:${PORTS.admin}`
 };
+// Les deux interfaces écoutent explicitement sur 127.0.0.1 (et non sur « localhost »,
+// que Windows résout souvent en ::1 seulement) : adresse fixe, contrôlée directement.
+// Le navigateur ouvre http://localhost:… (origine autorisée par l'API), qu'il résout
+// vers 127.0.0.1 au besoin.
+const VITE_HOST = '127.0.0.1';
+const PROBE = { web: `http://${VITE_HOST}:${PORTS.web}`, admin: `http://${VITE_HOST}:${PORTS.admin}` };
 
 // ------------------------------------------------------------------ affichage
 const supportsColor = process.stdout.isTTY && !process.env.NO_COLOR;
@@ -289,6 +297,26 @@ async function httpGet(url, timeoutMs = 3000) {
   const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
   return { status: res.status, text: await res.text() };
 }
+/** Page d'une interface Vite : HTTP 200 et point de montage React présent. */
+async function pageHealth(url) {
+  const r = await httpGet(url, 5000);
+  return r.status === 200 && /id="root"/.test(r.text) ? { ok: true, detail: `HTTP 200, page servie (${url})` } : { ok: false, detail: `HTTP ${r.status} (${url})` };
+}
+
+/**
+ * Charge réellement les modules natifs (Vite/rollup, esbuild, lightningcss, Tailwind,
+ * Hardhat) dans un processus séparé. Renvoie { nom: { ok, detail } }, ou null si la
+ * vérification elle-même n'a pas pu s'exécuter.
+ */
+function checkNativeDeps() {
+  const r = spawnSync(process.execPath, ['-e', NATIVE_PROBE], { cwd: ROOT, env: { ...process.env, KOLIS_ROOT: ROOT }, encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+  try {
+    return JSON.parse(r.stdout);
+  } catch {
+    return null;
+  }
+}
+const brokenDeps = (res) => (res ? Object.entries(res).filter(([, v]) => !v.ok) : [['vérification', { detail: 'impossible d\'exécuter le contrôle des dépendances' }]]);
 
 // ------------------------------------------------------------------ processus
 /**
@@ -406,12 +434,11 @@ const SERVICES = [
     port: PORTS.web,
     url: URLS.web,
     cwd: WEB_DIR,
-    args: [VITE, WEB_DIR, '--port', String(PORTS.web), '--strictPort'],
+    args: [VITE, WEB_DIR, '--host', VITE_HOST, '--port', String(PORTS.web), '--strictPort'],
     markers: [VITE, WEB_DIR],
     timeoutMs: 120_000,
     async health() {
-      const r = await httpGet(URLS.web);
-      return r.status === 200 && /id="root"/.test(r.text) ? { ok: true, detail: 'page servie' } : { ok: false, detail: `HTTP ${r.status}` };
+      return pageHealth(PROBE.web);
     }
   },
   {
@@ -420,12 +447,11 @@ const SERVICES = [
     port: PORTS.admin,
     url: URLS.admin,
     cwd: ADMIN_DIR,
-    args: [VITE, ADMIN_DIR, '--port', String(PORTS.admin), '--strictPort'],
+    args: [VITE, ADMIN_DIR, '--host', VITE_HOST, '--port', String(PORTS.admin), '--strictPort'],
     markers: [VITE, ADMIN_DIR],
     timeoutMs: 120_000,
     async health() {
-      const r = await httpGet(URLS.admin);
-      return r.status === 200 && /id="root"/.test(r.text) ? { ok: true, detail: 'page servie' } : { ok: false, detail: `HTTP ${r.status}` };
+      return pageHealth(PROBE.admin);
     }
   }
 ];
@@ -449,14 +475,16 @@ async function healthOf(svc) {
 }
 function tail(file, lines = 25) {
   if (!existsSync(file)) return '';
-  const text = readFileSync(file, 'utf8');
+  const text = stripAnsi(readFileSync(file, 'utf8'));
   return text.split(/\r?\n/).slice(-lines).join('\n');
 }
 function startService(svc) {
   mkdirSync(DIRS.logs, { recursive: true });
   const fd = openSync(logFileOf(svc), 'a');
   writeSync(fd, `\n===== ${new Date().toISOString()} — démarrage de ${svc.label} =====\n`);
-  const env = { ...process.env, FORCE_COLOR: '0', BROWSER: 'none' };
+  // NO_COLOR : journaux lisibles (Vite considère toute valeur de FORCE_COLOR, même 0, comme « couleurs activées »).
+  const env = { ...process.env, NO_COLOR: '1', BROWSER: 'none' };
+  delete env.FORCE_COLOR;
   delete env.NODE_ENV; // la configuration de l'API (apps/api/.env) décide
   const child = spawn(process.execPath, [...NODE_FLAGS, ...svc.args], { cwd: svc.cwd, env, detached: true, stdio: ['ignore', fd, fd], windowsHide: true });
   closeSync(fd);
@@ -613,6 +641,11 @@ async function cmdStart() {
   out.title('KOLIS — démarrage de l\'environnement local');
   if (!nodeVersionOk()) fail(`Node.js ${process.versions.node} détecté : la version ${MIN_NODE.join('.')} ou supérieure est requise.`);
   if (!existsSync(join(ROOT, 'node_modules')) || !existsSync(VITE)) fail('dépendances absentes : lancez d\'abord INSTALL-KOLIS (windows\\INSTALL-KOLIS.cmd).');
+  const broken = brokenDeps(checkNativeDeps());
+  if (broken.length) {
+    for (const [k, v] of broken) out.err(`${k} : ${v.detail}`);
+    fail('dépendances incomplètes pour ce PC : KOLIS-BF et l\'ADMIN ne pourraient pas démarrer. Lancez windows\\INSTALL-KOLIS.cmd (réparation automatique, aucune donnée touchée).');
+  }
   ensureDirs();
   ensureEnvFile({ quiet: true });
   if (!existsSync(join(CONTRACTS_DIR, 'artifacts', 'KolisEscrowBSC.json'))) {
@@ -670,6 +703,24 @@ async function cmdStart() {
     if (svc.id === 'chain') await ensureDeployment();
   }
   }
+
+  // Vérification finale : les quatre services doivent encore répondre quelques secondes
+  // après le démarrage (un service qui s'arrête juste après son lancement est détecté).
+  out.step('Vérification finale des quatre services');
+  await sleep(started ? 3000 : 0);
+  const finalProcs = await listNodeProcesses();
+  const failed = [];
+  for (const svc of SERVICES) {
+    const h = await healthOf(svc);
+    const alive = finalProcs ? (await kolisProcesses(svc, finalProcs)).length > 0 : true;
+    if (h.ok && alive) out.ok(`${svc.label} — ${h.detail}`);
+    else {
+      out.err(`${svc.label} — ${alive ? h.detail : 'processus arrêté'}`);
+      console.log(c('90', tail(logFileOf(svc)).replace(/^/gm, '    │ ')));
+      failed.push(svc);
+    }
+  }
+  if (failed.length) fail(`${failed.map((s) => s.label).join(', ')} ne répond pas. Le navigateur n'est pas ouvert. Lancez windows\\DIAGNOSTIC-KOLIS.cmd et lisez ${failed.map((s) => rel(logFileOf(s))).join(', ')}.`);
 
   const db = await dbSummary();
   out.title('KOLIS est prêt');
@@ -862,6 +913,15 @@ async function cmdInstall() {
     if ((await npm(['install', '--no-audit', '--no-fund'], { logFile })) !== 0) fail(`npm install a échoué (journal : ${rel(logFile)}).`);
     out.ok('dépendances à jour');
   } else out.ok('déjà installées et à jour');
+  let broken = brokenDeps(checkNativeDeps());
+  if (broken.length) {
+    for (const [k, v] of broken) out.warn(`${k} inutilisable : ${v.detail}`);
+    out.info('Réparation des dépendances pour cette machine (npm install ; aucune donnée touchée)…');
+    if ((await npm(['install', '--no-audit', '--no-fund'], { logFile })) !== 0) fail(`npm install a échoué (journal : ${rel(logFile)}).`);
+    broken = brokenDeps(checkNativeDeps());
+    if (broken.length) fail(`dépendances toujours inutilisables sur ce PC (${process.platform} ${process.arch}) : ${broken.map(([k, v]) => `${k} — ${v.detail}`).join(' ; ')}. Journal : ${rel(logFile)}`);
+  }
+  out.ok('modules natifs chargés (Vite, esbuild, lightningcss, Tailwind, Hardhat)');
 
   out.step('4. Configuration locale');
   ensureEnvFile();
@@ -948,7 +1008,7 @@ async function cmdTest() {
   const nodePath = [PW_NODE_PATH, process.env.NODE_PATH].filter(Boolean).join(IS_WIN ? ';' : ':');
   const all = [
     { id: 'typecheck', label: 'Vérification TypeScript (6 projets)', run: (o) => npm(['run', 'typecheck'], o) },
-    { id: 'scripts-locaux', label: 'Gestionnaire local (identification des processus KOLIS, Windows et Linux)', run: (o) => runCmd(process.execPath, ['--test', join(ROOT, 'scripts', 'local', 'process-match.test.mjs')], o) },
+    { id: 'scripts-locaux', label: 'Gestionnaire local (processus KOLIS, diagnostic, Windows et Linux)', run: (o) => runCmd(process.execPath, ['--test', join(ROOT, 'scripts', 'local', 'process-match.test.mjs'), join(ROOT, 'scripts', 'local', 'diagnostics.test.mjs')], o) },
     { id: 'contrats', label: 'Smart contracts (Hardhat, EVM locale)', run: (o) => npm(['run', 'test', '-w', '@kolis/contracts'], o) },
     { id: 'api', label: 'API et intégration (SQLite + chaîne Hardhat locale)', run: (o) => npm(['run', 'test', '-w', '@kolis/api'], o) },
     {
@@ -1204,6 +1264,166 @@ async function cmdAdvanceTime() {
   out.info('Opération journalisée : elle est conservée après redémarrage. Le backend la prend en compte au prochain cycle de synchronisation.');
 }
 
+// ------------------------------------------------------------------ diagnostic
+/**
+ * Diagnostic complet en lecture seule : ne démarre, n'arrête, ne modifie et ne supprime
+ * rien. Écrit un rapport (secrets masqués) dans kolis-local/reports/diagnostic-<date>.txt.
+ */
+async function cmdDiagnose() {
+  ensureDirs();
+  const lines = [];
+  const say = (s = '') => {
+    lines.push(s);
+    console.log(s);
+  };
+  const section = (s) => say(`\n=== ${s} ===`);
+  const facts = { services: {}, logs: {}, webVariants: {} };
+  say(`KOLIS — diagnostic du ${new Date().toLocaleString('fr-FR')} (lecture seule : rien n'est modifié)`);
+
+  section('1. Système et projet');
+  say(`Système : ${osType()} ${release()}${typeof osVersion === 'function' ? ` — ${osVersion()}` : ''} (${arch()})`);
+  say(`Dossier du projet : ${ROOT}`);
+  const risky = riskyPathChars(ROOT);
+  if (risky.length) say(`⚠ caractères délicats pour cmd.exe dans le chemin : ${risky.join(' ')}`);
+  if (/onedrive/i.test(ROOT)) say('⚠ projet dans un dossier OneDrive : la synchronisation peut gêner la base SQLite.');
+  try {
+    const head = readFileSync(join(ROOT, '.git', 'HEAD'), 'utf8').trim();
+    say(`Git : ${head.replace('ref: refs/heads/', 'branche ')}`);
+  } catch {
+    say('Git : pas de dépôt (copie ZIP ?)');
+  }
+  for (const f of ['windows/START-KOLIS.cmd', 'windows/_kolis.cmd', 'scripts/kolis-local.mjs', 'contracts/scripts/persistent-chain.cjs']) say(`${existsSync(join(ROOT, f)) ? 'présent ' : 'ABSENT  '} ${f}`);
+
+  section('2. Node.js et npm');
+  facts.nodeOk = nodeVersionOk();
+  say(`Node.js ${process.versions.node} (${process.execPath}) — ${facts.nodeOk ? 'OK' : `TROP ANCIEN (minimum ${MIN_NODE.join('.')})`}`);
+  const cli = npmCli();
+  const npmV = cli ? spawnSync(process.execPath, [cli, '-v'], { encoding: 'utf8', windowsHide: true }) : null;
+  say(`npm ${npmV?.stdout?.trim() || '(introuvable à côté de node)'}`);
+  for (const k of ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'NODE_OPTIONS']) if (process.env[k] ?? process.env[k.toLowerCase()]) say(`variable ${k} définie`);
+
+  section('3. Dépendances (chargement réel des modules natifs)');
+  facts.depsInstalled = existsSync(join(ROOT, 'node_modules', '.package-lock.json')) && existsSync(VITE);
+  say(`node_modules : ${facts.depsInstalled ? 'installé' : 'ABSENT ou incomplet'}`);
+  if (facts.depsInstalled && statSync(join(ROOT, 'package-lock.json')).mtimeMs > statSync(join(ROOT, 'node_modules', '.package-lock.json')).mtimeMs)
+    say('⚠ package-lock.json plus récent que l\'installation : INSTALL-KOLIS mettra les dépendances à jour.');
+  facts.native = checkNativeDeps() ?? { vérification: { ok: false, detail: 'contrôle impossible à exécuter' } };
+  for (const [k, v] of Object.entries(facts.native)) say(`${v.ok ? 'OK     ' : 'ÉCHEC  '} ${k} ${v.detail}`);
+
+  section('4. Configuration');
+  const env = readApiEnv();
+  facts.envExists = existsSync(ENV_FILE);
+  facts.networks = env.KOLIS_NETWORKS;
+  say(`apps/api/.env : ${facts.envExists ? 'présent' : 'ABSENT'}`);
+  for (const l of describeEnv(env)) say(`  ${l}`);
+  const { db, secrets } = dataPaths();
+  say(`Clés de développement (.dev-secrets.json) : ${existsSync(secrets) ? 'présentes (contenu non lu)' : 'absentes'}`);
+  for (const app of [WEB_DIR, ADMIN_DIR]) {
+    const cfg = join(app, 'vite.config.ts');
+    const t = existsSync(cfg) ? readFileSync(cfg, 'utf8') : '';
+    say(`${rel(cfg)} : ${t ? `port ${t.match(/port:\s*(\d+)/)?.[1] ?? '?'}, strictPort ${/strictPort:\s*true/.test(t)}, relais API ${t.match(/KOLIS_API_URL \?\? '([^']+)'/)?.[1] ?? '?'}` : 'ABSENT'}`);
+  }
+
+  section('5. Processus et ports');
+  const procs = await listNodeProcesses();
+  say(`Liste des processus : ${procs ? `${procs.length} processus node` : 'indisponible (repli sur les PID enregistrés)'}`);
+  const state = readState();
+  for (const svc of SERVICES) {
+    const mine = await kolisProcesses(svc, procs);
+    const open4 = await portOpen(svc.port, '127.0.0.1');
+    const open6 = await portOpen(svc.port, '::1');
+    const owner = open4 || open6 ? await portOwner(svc.port) : null;
+    const health = await healthOf(svc);
+    facts.services[svc.id] = { processes: mine.length, portOpen: open4 || open6, owner: mine.length ? null : owner, health };
+    say(`${svc.id.padEnd(6)} port ${svc.port} — 127.0.0.1 ${open4 ? 'ouvert' : 'fermé'}, ::1 ${open6 ? 'ouvert' : 'fermé'} — processus KOLIS : ${mine.map((p) => p.pid).join(', ') || 'aucun'}${state[svc.id]?.pid ? ` (enregistré : ${state[svc.id].pid})` : ''}${owner && !mine.length ? ` — occupé par ${owner}` : ''}`);
+    say(`         réponse : ${health.ok ? 'OK' : 'ÉCHEC'} — ${health.detail}`);
+  }
+
+  section('6. Requêtes HTTP (Node) sur chaque adresse');
+  for (const [id, port] of [['web', PORTS.web], ['admin', PORTS.admin]]) {
+    for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+      let st = null;
+      try {
+        st = (await httpGet(`http://${host}:${port}/`, 3000)).status;
+      } catch {
+        st = null;
+      }
+      if (id === 'web') facts.webVariants[host] = st;
+      say(`${`http://${host}:${port}/`.padEnd(28)} ${st ?? 'pas de réponse'}`);
+    }
+  }
+  try {
+    const r = await httpGet(`${URLS.api}/health`);
+    say(`${URLS.api}/health  HTTP ${r.status} ${r.text.slice(0, 160)}`);
+  } catch {
+    say(`${URLS.api}/health  pas de réponse`);
+  }
+  // Relais Vite → API : sans session, l'API répond 401 (JSON). Un 5xx signale un relais cassé.
+  for (const url of [`${PROBE.web}/api/auth/me`, `${PROBE.admin}/admin-api/auth/me`]) {
+    try {
+      const st = (await httpGet(url)).status;
+      say(`${url.padEnd(44)} HTTP ${st} ${st === 401 ? '(attendu sans session : relais vers l\'API OK)' : st >= 500 ? '(relais vers l\'API en échec)' : ''}`);
+    } catch {
+      say(`${url.padEnd(44)} pas de réponse`);
+    }
+  }
+
+  if (IS_WIN) {
+    section('7. Requêtes HTTP (PowerShell Invoke-WebRequest)');
+    const ps = [URLS.web, URLS.admin, `${URLS.api}/health`]
+      .map((u) => `try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 -Uri '${u}'; '${u} -> ' + $r.StatusCode } catch { '${u} -> ECHEC : ' + $_.Exception.Message }`)
+      .join('; ');
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+    say((r.stdout || r.stderr || `PowerShell indisponible (${r.error?.message ?? 'code ' + r.status})`).trim());
+  }
+
+  section('8. Blockchain locale et contrats');
+  try {
+    say(`eth_chainId : ${Number(await rpc('eth_chainId'))}`);
+    const st = await rpc('kolis_chainStatus').catch(() => null);
+    say(`chaîne persistante KOLIS : ${st?.persistent ? `oui — bloc ${st.head?.number}, ${st.entries} opération(s)` : 'non (autre nœud ou ancienne version)'}`);
+  } catch {
+    say('chaîne : pas de réponse sur 127.0.0.1:8545');
+  }
+  const j = journalInfo();
+  say(`journal : ${j.exists ? `${j.entries} opération(s), ${fmtSize(j.size)}, créé avec Hardhat ${j.meta?.hardhatVersion}` : 'absent (aucune chaîne persistante encore créée)'}`);
+  if (existsSync(DEPLOYED_FILE)) {
+    const d = JSON.parse(readFileSync(DEPLOYED_FILE, 'utf8'));
+    say(`déploiement local : séquestre ${d.escrow?.address}`);
+    try {
+      say(`contrats présents sur la chaîne : ${(await contractsPresent(d)) ? 'oui' : 'NON'}`);
+    } catch {
+      say('contrats : vérification impossible (chaîne arrêtée)');
+    }
+  } else say('déploiement local : aucun (config/networks/local.deployed.json absent)');
+
+  section('9. Base de données et sauvegardes');
+  const sum = await dbSummary();
+  say(sum.exists ? `${rel(db)} : ${sum.error ? `ERREUR ${sum.error}` : `${fmtSize(sum.size)}, intégrité ${sum.integrity}, ${Object.entries(sum.counts).map(([k, v]) => `${k} ${v ?? '?'}`).join(', ')}, propriétaire ${sum.owner ? 'présent' : 'absent'}`}` : `${rel(db)} : absente`);
+  const b = listBackups();
+  say(`sauvegardes : ${b.length}${b[0] ? `, dernière ${b[0].name}` : ''}`);
+
+  section('10. Journaux (dernières lignes, données sensibles masquées)');
+  const logFiles = existsSync(DIRS.logs) ? readdirSync(DIRS.logs).filter((f) => f.endsWith('.log')) : [];
+  if (!logFiles.length) say('aucun journal : START-KOLIS n\'a encore jamais été lancé depuis ce dossier.');
+  for (const f of logFiles.sort()) {
+    const text = tail(join(DIRS.logs, f), 30);
+    facts.logs[f.replace(/\.log$/, '')] = text;
+    say(`--- ${f} ---`);
+    say(maskSecrets(text));
+  }
+
+  section('11. Causes probables');
+  const causes = probableCauses(facts);
+  if (!causes.length) say('Aucune anomalie détectée : les quatre services répondent.');
+  causes.forEach((x, i) => say(`${i + 1}. ${x.cause}\n   → ${x.action}`));
+
+  const file = join(DIRS.reports, `diagnostic-${stamp()}.txt`);
+  writeFileSync(file, `${maskSecrets(lines.join('\n'))}\n`);
+  console.log(`\nRapport écrit : ${file}\n(données sensibles masquées : il peut être transmis pour analyse)`);
+  if (causes.length) process.exitCode = 2;
+}
+
 function cmdHelp() {
   console.log(`KOLIS — environnement local (node scripts/kolis-local.mjs <commande>, ou windows\\<COMMANDE>-KOLIS.cmd)
   install        installe/vérifie (idempotent)     [--quick] [--e2e] [--deps] [--no-shortcut] [--yes]
@@ -1218,6 +1438,7 @@ function cmdHelp() {
   recover-owner  récupération d'accès du propriétaire (nouveau mot de passe, MFA à reconfigurer)
   demo-users     comptes acheteur/vendeur de DÉMONSTRATION (API démarrée)
   demo-admins    administrateurs de démonstration (authentification du propriétaire + MFA)
+  diagnose      diagnostic complet en lecture seule (rapport sans secrets)
   advance-time N avance le temps de la chaîne LOCALE de N jours (tests de délais)`);
 }
 
@@ -1246,6 +1467,7 @@ const COMMANDS = {
   'demo-users': () => demoScript('demo-users.ts'),
   'demo-admins': () => demoScript('demo-admins.ts'),
   'advance-time': cmdAdvanceTime,
+  diagnose: cmdDiagnose,
   help: cmdHelp
 };
 

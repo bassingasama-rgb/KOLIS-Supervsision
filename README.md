@@ -29,6 +29,9 @@ Dans le dossier `windows\` :
    persistante, l'API, KOLIS-BF et l'ADMIN, puis ouvre le navigateur.
 3. **`STOP-KOLIS.cmd`** — arrête uniquement les services KOLIS et fait une sauvegarde.
 
+En cas de problème : **`DIAGNOSTIC-KOLIS.cmd`** (lecture seule, causes probables,
+rapport sans secrets).
+
 Aussi : `STATUS-KOLIS.cmd`, `RESTART-KOLIS.cmd`, `TEST-KOLIS.cmd`,
 `BACKUP-KOLIS.cmd`, `RESTORE-KOLIS.cmd`, comptes de démonstration. Toutes les données
 (y compris l'état de la blockchain locale) sont conservées entre deux démarrages et

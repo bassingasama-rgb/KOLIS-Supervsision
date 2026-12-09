@@ -26,7 +26,7 @@
     "test:contracts": "npm run test -w @kolis/contracts",
     "test:api": "npm run test -w @kolis/api",
     "test:e2e": "node scripts/e2e.mjs",
-    "test:local": "node --test scripts/local/process-match.test.mjs",
+    "test:local": "node --test scripts/local/process-match.test.mjs scripts/local/diagnostics.test.mjs",
     "kolis": "node scripts/kolis-local.mjs",
     "db:migrate": "npm run db:migrate -w @kolis/api",
     "db:backup": "npm run db:backup -w @kolis/api",

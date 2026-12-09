@@ -102,6 +102,7 @@ révoquées, MFA à reconfigurer, action journalisée).
 | `STOP-KOLIS.cmd` | arrête **uniquement** les services KOLIS, puis sauvegarde automatique |
 | `RESTART-KOLIS.cmd` | STOP puis START |
 | `STATUS-KOLIS.cmd` | services, ports, base, clés, chaîne, déploiement, sauvegardes, erreurs récentes |
+| `DIAGNOSTIC-KOLIS.cmd` | diagnostic complet **en lecture seule** et rapport sans secrets (voir § 15) |
 | `TEST-KOLIS.cmd` | campagne de tests complète, rapport horodaté |
 | `BACKUP-KOLIS.cmd` | sauvegarde complète à la demande |
 | `RESTORE-KOLIS.cmd` | restauration (confirmation explicite requise) |
@@ -129,8 +130,19 @@ processus.
   pas relancé.
 - **Ports** : si un port est occupé par un autre programme, START s'arrête avec le nom
   et le PID du programme ; il ne le tue jamais.
+- **Dépendances vérifiées avant tout lancement** : les modules natifs (Vite/rollup,
+  esbuild, lightningcss, Tailwind, Hardhat) sont réellement chargés ; s'il en manque un
+  pour ce PC, START s'arrête avec un message clair et INSTALL les répare
+  (`npm install`, aucune donnée touchée).
 - **Disponibilité réelle** : chaque service est attendu jusqu'à ce qu'il réponde
-  (chaîne : `kolis_chainStatus` ; API : `/health` ; frontends : page HTTP 200).
+  (chaîne : `kolis_chainStatus` ; API : `/health` ; interfaces : page HTTP 200).
+- **Adresse d'écoute fixe** : KOLIS-BF et l'ADMIN écoutent sur `127.0.0.1` (et non sur
+  « localhost », que Windows résout souvent en `::1` seulement) ; le navigateur ouvre
+  `http://localhost:5173` / `5174`, qu'il résout vers 127.0.0.1.
+- **Vérification finale** : 3 secondes après le dernier lancement, les quatre services
+  sont contrôlés de nouveau (processus vivant + réponse HTTP). Le navigateur ne s'ouvre
+  **que si** tout répond ; sinon le service en échec et la fin de son journal sont
+  affichés.
 - **Échec au démarrage** : les services lancés par ce démarrage sont arrêtés et le
   journal concerné est indiqué.
 - **STOP n'arrête que KOLIS** : un processus n'est arrêté que si sa ligne de commande
@@ -391,6 +403,20 @@ le dossier `backups\`, qui contient des clés).
 
 ## 15. Dépannage
 
+### Diagnostic automatique
+
+`windows\DIAGNOSTIC-KOLIS.cmd` (ou `node scripts/kolis-local.mjs diagnose`) ne démarre,
+n'arrête, ne modifie et ne supprime **rien**. Il vérifie : système et chemin du projet,
+Node.js et npm, chargement réel des dépendances natives, `apps\api\.env` (noms des
+variables ; valeurs affichées seulement si elles ne sont pas sensibles), configuration
+Vite, processus KOLIS, ports 8545 / 4000 / 5173 / 5174 (IPv4 et IPv6, programme
+occupant), réponses HTTP sur `localhost`, `127.0.0.1` et `[::1]`, relais Vite → API,
+`Invoke-WebRequest` (Windows), JSON-RPC de la chaîne (chainId, contrats), base,
+sauvegardes et fin des journaux. Il termine par les **causes probables** et les
+actions à mener, et écrit `kolis-local\reports\diagnostic-<date>.txt` avec e-mails,
+mots de passe, codes, clés et jetons masqués : ce fichier peut être transmis pour
+analyse.
+
 | Symptôme | Cause / solution |
 |---|---|
 | « Node.js est introuvable » | installer Node.js LTS puis rouvrir la fenêtre |
@@ -399,6 +425,9 @@ le dossier `backups\`, qui contient des clés).
 | La fenêtre de START attend longtemps la chaîne | rejeu d'un long journal : normal ; suivre `kolis-local\logs\chain.log` |
 | « rejeu non reproductible » | § 6, « Chaîne locale non reproductible » |
 | « contrats … absents de la chaîne » | § 8 |
+| « dépendances incomplètes pour ce PC » | `INSTALL-KOLIS.cmd` (réparation automatique) |
+| « … est lancé mais ne répond pas » (après une mise à jour de KOLIS) | `RESTART-KOLIS.cmd` : relance les services avec la nouvelle configuration |
+| « … ne répond pas. Le navigateur n'est pas ouvert. » | lire le journal indiqué, puis `DIAGNOSTIC-KOLIS.cmd` |
 | Pare-feu Windows à la première ouverture | les services n'écoutent que sur la machine locale ; l'accès réseau public peut être refusé |
 | Mot de passe propriétaire perdu | `RECOVER-OWNER-KOLIS.cmd` |
 | « Trop d'inscriptions » pendant les essais | limite de 10/heure/IP : `RESTART-KOLIS.cmd` remet le compteur à zéro |

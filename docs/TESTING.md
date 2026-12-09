@@ -84,7 +84,21 @@ Identification des processus KOLIS à partir de sorties **réelles** de PowerShe
 (`Get-CimInstance`, JSON avec BOM, objet seul ou tableau, ligne de commande absente),
 de `netstat -ano` (y compris en allemand : `ABHÖREN`, port 85450 ≠ 8545) et de `ps` :
 chemin avec espaces et accents, autre projet Vite, `apps\web2` distinct de `apps\web`.
-**Résultat : 4 tests, 4 réussis.**
+
+`scripts/local/diagnostics.test.mjs` : masquage des secrets dans le rapport de diagnostic
+(chemins et adresses publiques restés lisibles), variables `.env` sensibles jamais
+affichées, caractères délicats pour cmd.exe, déduction des causes probables, analyse du
+seul dernier démarrage d'un journal, chargement réel des modules natifs.
+
+**Résultat (`npm run test:local`) : 10 tests, 10 réussis.**
+
+Scénarios exécutés en plus (Linux, chemin avec espaces) : démarrage avec écoute
+`127.0.0.1` et vérification finale ; HTTP 200 sur `localhost` et `127.0.0.1` pour les
+deux interfaces, relais `/api` et `/admin-api` (401 attendu), `eth_chainId` = 31337 ;
+second START sans doublon ; module natif de rollup retiré → START refusé avant tout
+lancement, INSTALL le réinstalle ; interface arrêtée juste après son lancement →
+détectée, navigateur non ouvert, START suivant ne relance qu'elle ; diagnostic sans
+fuite de secret ; journal de chaîne, clés et `.env` inchangés (empreintes MD5).
 
 ## 3. Bout en bout — `scripts/e2e.mjs`
 
