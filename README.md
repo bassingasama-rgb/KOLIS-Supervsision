@@ -48,6 +48,18 @@ npm run admin:create-owner
 
 La double authentification (TOTP) est imposée à la première connexion. Les autres
 administrateurs sont créés ensuite par le propriétaire, depuis l'espace propriétaire.
+Accès perdu (mot de passe ou téléphone MFA) : `npm run admin:recover-owner`, sur le
+serveur (voir `docs/DEPLOYMENT.md`).
+
+## Reprise de l'ancienne version
+
+```bash
+npm run db:import-legacy -- --source chemin/vers/kolis_web.db           # simulation
+npm run db:import-legacy -- --source chemin/vers/kolis_web.db --apply   # import
+```
+
+Source en lecture seule, sauvegarde préalable, import idempotent ; données reprises
+marquées comme démonstration. Règles : `docs/DATABASE.md` § Ancienne version.
 
 ## Démarrage
 

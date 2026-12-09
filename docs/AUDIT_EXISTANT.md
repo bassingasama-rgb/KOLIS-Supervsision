@@ -34,9 +34,14 @@ Uniquement des **données de démonstration** (aucune donnée réelle d'utilisat
 | `pg8_queue` | 1 | SMS de bienvenue démo |
 | autres (KYC, litiges, paiements…) | 0 | vides |
 
-Ces données sont reprises par le script d'import `npm run db:import-legacy`, qui les
-marque `is_demo = 1`. Le fichier d'origine n'est jamais modifié : il est ouvert en
-lecture seule.
+Ces données sont reprises par `npm run db:import-legacy -- --source <kolis_web.db>`
+(simulation par défaut, `--apply` pour écrire ; voir `docs/DEPLOYMENT.md`). Le fichier
+d'origine est ouvert en lecture seule et n'est jamais modifié. Toute ligne source est
+archivée dans `legacy_records` (secrets masqués) ; seuls les comptes acheteur/vendeur
+(utilisateurs de démonstration sans mot de passe ni KYC) et les produits (annonces de
+démonstration en brouillon) sont recréés, marqués `is_demo = 1`. Les comptes ADMIN/OWNER,
+la commande `KB-2026-0042` (aucun dépôt blockchain), les journaux et la file d'envoi
+sont archivés sans être transformés.
 
 ### Règles métier existantes conservées
 

@@ -86,6 +86,22 @@ npm run admin:create-owner
   première connexion ; les autres administrateurs sont ensuite créés depuis
   l'espace propriétaire.
 
+### Récupération du compte propriétaire
+
+Mot de passe oublié ou téléphone de double authentification perdu : sur le serveur,
+par une personne ayant accès à la base,
+
+```bash
+npm run admin:recover-owner
+```
+
+L'e-mail du propriétaire et un motif sont demandés. Le mot de passe est remplacé, la
+double authentification est réinitialisée (reconfiguration à la connexion suivante),
+toutes les sessions sont révoquées et l'opération est journalisée
+(`OWNER_ACCESS_RECOVERED`). Mode non interactif : `KOLIS_OWNER_EMAIL`,
+`KOLIS_OWNER_PASSWORD`, `KOLIS_RECOVERY_REASON`. Aucune route HTTP n'offre cette
+opération.
+
 ## 4. Chaîne locale (paiements de test réels)
 
 ```bash
@@ -149,6 +165,17 @@ npm run db:backup
 
 À planifier régulièrement, avec la copie de `STORAGE_DIR`. Restauration : arrêter
 l'API, remplacer le fichier de base, redémarrer. Voir `docs/DATABASE.md`.
+
+### Reprise de l'ancienne base (`kolis_web.db`)
+
+```bash
+npm run db:import-legacy -- --source chemin/vers/kolis_web.db           # simulation
+npm run db:import-legacy -- --source chemin/vers/kolis_web.db --apply   # import
+```
+
+La simulation affiche ligne par ligne ce qui serait repris, archivé ou ignoré. Avec
+`--apply`, une sauvegarde de la base cible est faite d'abord dans `BACKUP_DIR`.
+L'import peut être relancé sans doublon. Règles : `docs/DATABASE.md` § Ancienne version.
 
 ## 9. Avant toute mise en production réelle
 

@@ -11,6 +11,7 @@
     "test": "node --import tsx --import ./test/setup-env.ts --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:backup": "tsx scripts/backup.ts",
+    "db:import-legacy": "tsx scripts/import-legacy.ts",
     "admin:create-owner": "tsx scripts/create-owner.ts",
     "admin:recover-owner": "tsx scripts/recover-owner.ts",
     "outbox": "tsx scripts/outbox.ts"

@@ -21,7 +21,9 @@ l'exige ; ce portage n'est **pas** réalisé.
 - Chaque migration appliquée est enregistrée dans `schema_migrations` avec sa somme
   SHA-256 : une migration **modifiée après application** bloque le démarrage
   (il faut créer une nouvelle migration).
-- Migration actuelle : `0001_initial.sql` (49 tables, 36 index, 18 déclencheurs).
+- Migrations : `0001_initial.sql` (49 tables, 36 index, 18 déclencheurs) et
+  `0002_legacy_records.sql` (archive de reprise de l'ancienne version, 1 table, 1 index,
+  2 déclencheurs).
 - Données de référence (`src/db/seed.ts`), insérées de façon idempotente : catalogue
   des permissions, catégories, paramètres par défaut (`platform_settings`).
 
@@ -49,6 +51,7 @@ l'exige ; ce portage n'est **pas** réalisé.
 | Notifications | `notifications` |
 | Administration | `administrators`, `admin_sessions`, `permissions`, `admin_roles`, `admin_role_permissions`, `administrator_roles`, `admin_actions` |
 | Audit et fiabilité | `audit_logs`, `domain_events`, `idempotency_keys`, `platform_settings` |
+| Reprise | `legacy_records` (lignes de l'ancienne base, secrets masqués, résultat de la reprise) |
 
 ## Statuts séparés
 
@@ -93,7 +96,7 @@ hash de dépôt et de règlement, historique d'événements.
 
 Des déclencheurs refusent toute modification ou suppression de :
 `transaction_events`, `messages`, `attachments` (modification), `dispute_evidence`,
-`dispute_events`, `admin_actions`, `audit_logs`.
+`dispute_events`, `admin_actions`, `audit_logs`, `legacy_records`.
 
 `audit_logs` est de plus **chaîné** : chaque ligne contient `prev_hash` et `hash`
 (SHA-256 de son contenu + hash précédent). `GET /admin-api/audit/verify` recalcule la
@@ -130,5 +133,19 @@ n'est insérée automatiquement en production.
 
 ## Ancienne version
 
-Aucun script d'import de l'ancienne base n'est livré à ce jour (voir
-`DEVELOPMENT_STATUS.md`).
+`npm run db:import-legacy -- --source <kolis_web.db> [--apply]` reprend l'ancienne base
+(code : `apps/api/src/legacy/importLegacy.ts`, tests : `apps/api/test/legacy-import.test.ts`).
+
+- Source ouverte en lecture seule ; simulation par défaut (transaction annulée) ;
+  sauvegarde automatique de la base cible avant `--apply`.
+- Chaque ligne source est archivée dans `legacy_records` (unicité source/table/id :
+  import idempotent ; champs secrets masqués ; table en ajout seul).
+- Recréés, avec `is_demo = 1` : comptes acheteur/vendeur (sans mot de passe, KYC « Non
+  commencé », compte restreint) et produits (annonces en **brouillon**, prix FCFA
+  entier, prix USD recalculé, images externes non reprises).
+- Archivés seulement : comptes ADMIN/OWNER (aucun administrateur n'est créé par import),
+  adresses de wallet (preuve de propriété exigée), commandes sans dépôt blockchain,
+  journaux, files d'envoi, toute autre table.
+- Résultat sur la base fournie (`Kolis-BF-main (1).zip`) : 2 utilisateurs et
+  4 annonces repris, 13 lignes archivées, empreinte de la source inchangée,
+  2ᵉ exécution sans effet.
