@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+# Données d'exécution locales (base, fichiers privés chiffrés, sauvegardes)
+apps/api/data/
+apps/api/storage/
+apps/api/backups/
+contracts/artifacts/
+contracts/cache/
+config/networks/local.deployed.json
+playwright-report/
+test-results/
+.DS_Store

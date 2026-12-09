@@ -1,0 +1,31 @@
+{
+  "name": "@kolis/api",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend central KOLIS : API, authentification, logique métier, services blockchain.",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "node --import tsx --import ./test/setup-env.ts --test --test-concurrency=1 \"test/**/*.test.ts\"",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:backup": "tsx scripts/backup.ts",
+    "db:import-legacy": "tsx scripts/import-legacy.ts",
+    "admin:create-owner": "tsx scripts/create-owner.ts",
+    "outbox": "tsx scripts/outbox.ts"
+  },
+  "dependencies": {
+    "@kolis/shared": "*",
+    "express": "^5.1.0",
+    "helmet": "^8.0.0",
+    "viem": "^2.23.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.13.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}

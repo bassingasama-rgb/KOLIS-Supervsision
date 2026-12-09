@@ -1,0 +1,39 @@
+{
+  "name": "kolis-ecosystem",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "KOLIS-BF (application publique) et KOLIS SUPERVISION ADMIN (application privée) — backend central, base commune, escrow BSC et TRON (testnets).",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web",
+    "apps/admin",
+    "contracts"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,web,admin -c green,cyan,magenta \"npm run dev -w @kolis/api\" \"npm run dev -w @kolis/web\" \"npm run dev -w @kolis/admin\"",
+    "dev:api": "npm run dev -w @kolis/api",
+    "dev:web": "npm run dev -w @kolis/web",
+    "dev:admin": "npm run dev -w @kolis/admin",
+    "build": "npm run build -w @kolis/web && npm run build -w @kolis/admin",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @kolis/contracts && npm run test -w @kolis/api",
+    "test:contracts": "npm run test -w @kolis/contracts",
+    "test:api": "npm run test -w @kolis/api",
+    "test:e2e": "node scripts/e2e.mjs",
+    "db:migrate": "npm run db:migrate -w @kolis/api",
+    "db:backup": "npm run db:backup -w @kolis/api",
+    "db:import-legacy": "npm run db:import-legacy -w @kolis/api",
+    "admin:create-owner": "npm run admin:create-owner -w @kolis/api",
+    "chain:local": "npm run chain:local -w @kolis/contracts",
+    "contracts:compile": "npm run compile -w @kolis/contracts",
+    "contracts:deploy:local": "npm run deploy:local -w @kolis/contracts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
