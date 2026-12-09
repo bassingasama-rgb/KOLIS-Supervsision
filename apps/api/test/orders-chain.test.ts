@@ -165,6 +165,46 @@ describe('Commande de bout en bout sur chaîne locale (BSC simulée)', () => {
   });
 });
 
+describe('Indexeur de chaîne et supervision des séquestres', () => {
+  test('un paiement jamais soumis par le frontend est repris par l\'indexeur, sans doublon', async () => {
+    const { indexBscNetwork } = await import('../src/workers/index.ts');
+    const { setupOwner, createAdminWithRoles } = await import('./helpers.ts');
+    await indexBscNetwork(net); // rattrape l'historique des tests précédents
+    const { buyer, listing } = await marketplaceSetup();
+    const o = (await buyer.client.post('/api/orders', { listingId: listing.id, quantity: 1, shippingAddress: 'Fada N\'Gourma' })).body.order;
+    const p = (await buyer.client.post(`/api/orders/${o.id}/payment`, { asset: 'USDC_BEP20', buyerAddress: acct(BUYER).address })).body.payment;
+    const txHash = await payOnChain(p); // l'acheteur ferme son navigateur : aucun hash soumis
+    assert.equal((await buyer.client.get(`/api/orders/${o.id}`)).body.order.status, 'AWAITING_PAYMENT');
+    assert.equal(await indexBscNetwork(net), 1, 'un nouveau journal (Deposited)');
+    assert.equal(await indexBscNetwork(net), 0, 'second passage : rien de nouveau');
+    const after = (await buyer.client.get(`/api/orders/${o.id}`)).body.order;
+    assert.equal(after.status, 'FUNDS_SECURED');
+    assert.equal(after.transaction.escrowStatus, 'FUNDED');
+    // Soumission tardive du même hash : aucun effet double.
+    assert.equal((await buyer.client.post(`/api/orders/${o.id}/tx`, { txHash })).body.newEvents, 0);
+    const cursor = db().one<{ last_block: number; last_error: string | null }>('SELECT last_block, last_error FROM indexer_cursors WHERE network_id = ?', net.id)!;
+    assert.equal(cursor.last_error, null);
+
+    const owner = await setupOwner(srv.base);
+    const tx = await createAdminWithRoles(srv.base, owner, ['transactions']);
+    const summary = (await tx.client.get('/admin-api/transactions/escrows/summary')).body;
+    const usdc = summary.items.find((i: { asset: string }) => i.asset === 'USDC_BEP20');
+    assert.ok(BigInt(usdc.fundedBaseUnits) >= BigInt(p.approveAmount), 'montants en unités de base (chaînes BigInt)');
+    const list = await tx.client.get(`/admin-api/transactions?search=${o.reference}`);
+    assert.equal(list.body.total, 1);
+    const detail = (await tx.client.get(`/admin-api/transactions/${o.id}`)).body;
+    assert.equal(detail.transaction.escrowStatus, 'FUNDED');
+    assert.ok(detail.chainEvents.some((e: { event: string }) => e.event === 'Deposited'));
+    assert.equal(detail.payments[0].status, 'CONFIRMED');
+    // Aucune route d'action financière côté administration.
+    for (const path of ['release', 'refund', 'withdraw']) {
+      assert.equal((await tx.client.post(`/admin-api/transactions/${o.id}/${path}`, {})).status, 404);
+    }
+  });
+});
+
+
+// Doit rester en dernier : avance l'horloge de la chaîne locale de plusieurs semaines.
 describe('Libération automatique', () => {
   test('après la période de protection, n\'importe qui peut déclencher la libération', async () => {
     const { buyer, listing } = await marketplaceSetup();

@@ -10,7 +10,11 @@ import { router as kycRouter } from '../kyc/adminRoutes.ts';
 import { router as disputesRouter } from '../disputes/adminRoutes.ts';
 import { notificationsRouter } from '../notifications/routes.ts';
 import { currentAdmin, requireAdmin } from './adminSession.ts';
-import { verifyAuditChain } from '../../lib/audit.ts';
+import { router as usersRouter } from '../supervision/users.ts';
+import { router as transactionsRouter } from '../supervision/transactions.ts';
+import { router as moderationRouter } from '../supervision/moderation.ts';
+import { router as overviewRouter } from '../supervision/overview.ts';
+import { router as ownerRouter } from '../supervision/owner.ts';
 
 export function adminApi(): Router {
   const api = Router();
@@ -19,8 +23,10 @@ export function adminApi(): Router {
   api.use('/kyc', kycRouter);
   api.use('/disputes', disputesRouter);
   api.use('/notifications', requireAdmin(), notificationsRouter((req) => ({ type: 'ADMIN', id: currentAdmin(req).id })));
-  api.get('/audit/verify', requireAdmin('audit.view'), (_req, res) => {
-    res.json(verifyAuditChain());
-  });
+  api.use('/users', usersRouter);
+  api.use('/transactions', transactionsRouter);
+  api.use('/moderation', moderationRouter);
+  api.use('/owner', ownerRouter);
+  api.use('/', overviewRouter); // /dashboard, /stats, /audit, /audit/verify, /access-log
   return api;
 }
