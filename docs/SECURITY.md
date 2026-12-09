@@ -40,6 +40,8 @@ avant toute mise en production et avant tout passage au Mainnet.
 | Permissions | vérifiées côté serveur sur chaque route (`requireAdmin(permission)`, `requireOwner`) ; l'interface ne fait que masquer ce qui est interdit |
 | Séparation des pouvoirs | un administrateur ne peut ni créer d'administrateur ni modifier ses propres droits ; les permissions réservées au propriétaire ne peuvent pas être attribuées à un rôle (déclencheur SQL) ; une décision d'arbitrage doit être approuvée par **un autre** administrateur que son auteur |
 | Journal d'accès | chaque connexion, échec, step-up et consultation sensible est enregistré dans `admin_actions` (non modifiable) |
+| Codes de secours | 10 codes à usage unique générés à l'activation du MFA, stockés hachés, affichés une seule fois |
+| Récupération du propriétaire | uniquement en ligne de commande sur le serveur (`npm run admin:recover-owner`) : e-mail du propriétaire exigé, motif obligatoire, MFA réinitialisé, sessions révoquées, action `OWNER_ACCESS_RECOVERED` journalisée ; aucune route HTTP équivalente |
 
 ## 4. Protection des requêtes
 
@@ -72,8 +74,13 @@ avant toute mise en production et avant tout passage au Mainnet.
 
 Les messages sont chiffrés **au repos** par le serveur. Ce n'est **pas** un chiffrement
 de bout en bout : le serveur peut les déchiffrer. La consultation par un administrateur
-(dans un litige uniquement) exige `disputes.evidence` et une justification écrite,
-et chaque consultation est journalisée.
+exige une justification écrite et est journalisée :
+
+- dans un litige : permission `disputes.evidence` ;
+- message signalé : permission `reports.manage`, accès au **seul** message signalé
+  (pas à la conversation), action `REPORTED_MESSAGE_CONSULTED`.
+
+Les notes internes d'un litige (`ADMIN_NOTE`) ne sont jamais renvoyées aux parties.
 
 ## 7. Wallets et adresses de réception
 
@@ -119,10 +126,17 @@ scénarios d'attaque.
   instances de l'API sont déployées.
 - L'en-tête `Idempotency-Key` n'est pas implémenté (l'idempotence repose sur les
   contraintes uniques de la base).
-- Vérification des décimales des jetons : faite sur la chaîne pour BSC, **pas encore**
-  pour TRON.
-- zod v3 : alerte de sécurité npm sur une version de dépendance ; la migration vers
-  zod 4 est à planifier.
+- Dépendances (audit du 9 décembre 2026) : `npm audit --omit=dev` → **0 vulnérabilité**
+  dans les dépendances livrées (API, KOLIS-BF, administration). zod a été migré en v4.
+  Il reste 17 alertes (2 élevées, 3 modérées, 12 faibles) **uniquement dans les outils
+  de développement des contrats**, toutes amenées par Hardhat 2.30 (dernière v2) :
+  `tmp` (via `solc`), `serialize-javascript`, `glob`, `minimatch`, `diff` (via `mocha`,
+  dépendance de Hardhat non utilisée : les tests passent par `node:test`), `elliptic`,
+  `@ethersproject/*`, `cookie` (via `@sentry/node`). Elles ne concernent que le poste
+  du développeur pendant la compilation et les tests ; aucune n'est chargée par les
+  applications. La correction exige Hardhat 3 (changement majeur de configuration et
+  de plugins) : migration planifiée, non effectuée pour ne pas déstabiliser la suite
+  de contrats. `npm audit fix --force` ne doit **pas** être lancé.
 - Aucun audit de sécurité indépendant n'a encore été réalisé (contrats et
   applications).
 

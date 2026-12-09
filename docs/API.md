@@ -73,7 +73,9 @@ Codes d'erreur fonctionnels notables : `CONTACT_NOT_VERIFIED`, `KYC_REQUIRED`,
 | POST | `/:id/images` | ajout d'image (type et taille vérifiés) |
 | DELETE | `/:id/images/:imageId` | retrait d'image |
 
-`POST /api/reports` : signalement d'une annonce (motifs de `REPORT_REASONS`).
+`POST /api/reports` : signalement d'une annonce, d'un utilisateur ou d'un message
+(`targetType` = `LISTING` | `USER` | `MESSAGE`, motifs de `REPORT_REASONS`) ; un message
+ne peut être signalé que par une partie de la commande, et pas par son auteur.
 
 ### KYC — `/api/kyc`
 
@@ -118,6 +120,8 @@ les événements on-chain.
 
 `GET /` · `POST /` (texte + pièces jointes, chiffrés au repos) ·
 `GET /attachments/:attachmentId`. Réservé à l'acheteur et au vendeur de la commande.
+`GET /` et `POST /` renvoient aussi `counterpartReadAt` (dernière lecture par l'autre
+partie), utilisé pour l'indication « Lu ».
 
 ### Litiges
 
@@ -186,6 +190,7 @@ créé par `npm run admin:create-owner` (ligne de commande sur le serveur).
 | GET | `/moderation/listings` · `/moderation/listings/:id` | `marketplace.moderate` |
 | POST | `/moderation/listings/:id/suspend` · `/restore` | `marketplace.moderate` |
 | GET | `/moderation/reports` · POST `/moderation/reports/:id/resolve` | `reports.manage` |
+| POST | `/moderation/reports/:id/message` | `reports.manage` ; motif de 10 à 500 caractères ; renvoie **uniquement** le message signalé, déchiffré ; journalisé `REPORTED_MESSAGE_CONSULTED` |
 | GET/POST | `/notifications` · `/:id/read` · `/read-all` | session admin |
 
 ### KYC — `/admin-api/kyc`

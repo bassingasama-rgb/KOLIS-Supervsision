@@ -30,7 +30,7 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 
 | Phase | Tâche | Statut | Vérification |
 |---|---|---|---|
-| 3 | Landing page KOLIS-BF (séquestre, livraison, sécurité expliqués) | IMPLÉMENTÉ | `apps/web/src/pages/Landing.tsx`, `Info.tsx` ; non couverte par un test automatisé |
+| 3 | Landing page KOLIS-BF (séquestre, livraison, avantages, sécurité, FAQ, CTA) | TERMINÉ | `apps/web/src/pages/Landing.tsx` ; contrôle Chromium (liens, ancre, FAQ, mobile) |
 | 4 | Authentification utilisateurs (API) | TERMINÉ | `apps/api/test/auth.test.ts` |
 | 4 | KYC (API : soumission, documents chiffrés, statuts, examen admin) | TERMINÉ | `kyc.test.ts` |
 | 5 | Marketplace (API : annonces, catégories, images, recherche FTS, signalements) | TERMINÉ | `orders-chain.test.ts`, `supervision.test.ts` |
@@ -39,10 +39,10 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 | 7 | Contrat escrow TRON + tests | TERMINÉ (EVM) | `contracts/test/tron.test.ts` — exécuté sur EVM local, pas encore sur Nile |
 | 7 | Wallets (API : preuve de propriété EVM/TRON, adresses vendeur, délai, historique) | TERMINÉ | `orders-chain.test.ts` |
 | 7 | Vérification des paiements en chaîne + indexeur BSC | TERMINÉ | chaîne locale : `orders-chain.test.ts` |
-| 7 | Indexeur / client TRON (TronGrid) | EN COURS | code écrit, **non exécuté** contre un contrat réel (Nile non déployé) |
+| 7 | Indexeur / client TRON (TronGrid) | TERMINÉ (simulé) | `tron-client.test.ts` contre un faux TronGrid ; **jamais** contre un contrat Nile réel |
 | 7 | Déploiement BSC Testnet | BLOQUÉ | script `deploy:bsc-testnet` prêt, jamais exécuté : clé de déploiement + tBNB non fournis |
-| 7 | Déploiement TRON Nile | À FAIRE / BLOQUÉ | script de déploiement à écrire (TronWeb) ; clé + TRX de test non fournis |
-| 7 | Vérification on-chain des décimales des jetons | TERMINÉ (BSC) | `token-decimals.test.ts` ; TRON : à faire (`NOT_CHECKED`) |
+| 7 | Déploiement TRON Nile | BLOQUÉ | script `deploy:tron-nile` écrit (sans TronWeb), testé contre un nœud simulé (`tron-deploy.test.ts`), refuse tout réseau autre que Nile ; jamais exécuté : clé + TRX de test non fournis |
+| 7 | Vérification on-chain des décimales des jetons | TERMINÉ | BSC : `token-decimals.test.ts` ; TRON : `tron-client.test.ts` ; `npm run chain:check-tokens` (lecture seule) |
 | 8 | Messagerie par commande (API) | TERMINÉ | `disputes.test.ts` |
 | 8 | Litiges, preuves immuables, arbitrage double validation + quorum en chaîne, appel | TERMINÉ | `disputes.test.ts` (exécution réelle du contrat local) |
 | 9 | Historique et notifications (API) | TERMINÉ | `GET /api/orders`, `/api/notifications` |
@@ -52,22 +52,26 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 | 11 | Mobile Money | ABSTRACTION | interface + statut « non configuré » ; aucune intégration réelle |
 | 12 | Frontend KOLIS-BF (marketplace, compte, KYC, annonces, commandes, paiement wallet, livraison, litiges, messagerie, notifications) | TERMINÉ | typecheck + `npm run test:e2e` (parcours principal et litige) |
 | 12 | Frontend KOLIS SUPERVISION ADMIN (tableau de bord, KYC, utilisateurs, transactions, litiges, modération, audit, espace propriétaire) | TERMINÉ | typecheck + `npm run test:e2e` |
-| 12 | Tests e2e navigateur | TERMINÉ | `scripts/e2e.mjs` : 19/19 étapes |
+| 12 | Tests e2e navigateur | TERMINÉ | `scripts/e2e.mjs` : 20/20 étapes |
+| 14 | Finalisation (audit `docs/AUDIT_FINALISATION.md`) | TERMINÉ | voir §7 de l'audit |
+| 14 | Import des anciennes données | TERMINÉ | `npm run db:import-legacy` ; `legacy-import.test.ts` ; exécuté sur l'archive fournie |
+| 14 | Récupération contrôlée du propriétaire | TERMINÉ | `npm run admin:recover-owner` ; `finalisation.test.ts` |
 | 13 | Documentation (README, API, DATABASE, SECURITY, BLOCKCHAIN, TESTING, DEPLOYMENT, CHANGELOG) | TERMINÉ | reflète le code au 9 décembre 2026 |
 
 ### Derniers résultats de tests réellement exécutés
 
 Exécution du 9 décembre 2026 :
 
-- `npm run test -w @kolis/contracts` : 60/60 réussis.
-- `npm run test -w @kolis/api` : 40/40 réussis.
-- `npm run test:e2e` : 19/19 étapes réussies (chaîne locale, navigateur réel).
+- `npm run test -w @kolis/contracts` : 65/65 réussis.
+- `npm run test -w @kolis/api` : 66/66 réussis.
+- `npm run test:e2e` : 20/20 étapes réussies (chaîne locale, navigateur réel).
+- `npm run typecheck` : sans erreur ; `npm audit --omit=dev` : 0 vulnérabilité.
 
 ### Problèmes connus
 
-- `npm audit` : avis de sévérité haute sur zod < 4.6.6 (épuisement mémoire sur
-  collections surdimensionnées). Atténué par la limite de taille des corps de requête ;
-  migration vers zod 4 à planifier (changement majeur).
+- `npm audit` (outils de développement uniquement) : 17 alertes amenées par Hardhat 2
+  (`tmp`, `serialize-javascript`, `glob`…) ; aucune dans les applications livrées.
+  Correction = migration vers Hardhat 3 (voir `docs/SECURITY.md` §11).
 - Limitation de débit et workers en mémoire : une seule instance de l'API.
 - En-tête `Idempotency-Key` non implémenté (idempotence assurée par contraintes uniques).
 
@@ -76,13 +80,12 @@ Exécution du 9 décembre 2026 :
 | Tâche | Priorité | Blocage |
 |---|---|---|
 | Déploiement et essais réels sur BSC Testnet | haute | clé + tBNB |
-| Script de déploiement TRON Nile + essais réels du client TRON | haute | clé + TRX de test |
-| Vérification on-chain des décimales TRON | moyenne | — |
-| Script d'import des données de l'ancienne version | moyenne | validation du périmètre des données à reprendre |
+| Déploiement TRON Nile (`npm run deploy:tron-nile -w @kolis/contracts`) + essais réels du client TRON | haute | clé + TRX de test, adresses de gouvernance et d'arbitres |
+| Tests navigateur dédiés : réinitialisation du mot de passe, formulaire KYC, éditeur d'annonces, remboursement vendeur | moyenne | — |
+| Migration Hardhat 3 (alertes des outils de développement) | moyenne | — |
 | WalletConnect | moyenne | `projectId` |
 | Envoi réel e-mail / SMS | moyenne | SMTP / fournisseur SMS |
 | Mobile Money réel | basse | API et identifiants opérateurs |
-| Migration zod 4 | moyenne | — |
 | En-tête `Idempotency-Key` | basse | — |
 | Audit de sécurité indépendant | requis avant production | prestataire externe |
 
@@ -106,3 +109,11 @@ Exécution du 9 décembre 2026 :
   (20/20 dans le navigateur, paiement et libération sur chaîne locale) ; 7 problèmes
   corrigés (voir `CHANGELOG.md`). Non vérifié : PC Windows du propriétaire, vraie
   extension MetaMask.
+- **2026-12-09 (finalisation)** : audit de finalisation (`docs/AUDIT_FINALISATION.md`) ;
+  tests des éléments non testés (`finalisation.test.ts`, `disputes-timeout.test.ts`) ;
+  fuite des notes internes de litige vers les parties corrigée ; signalement et
+  consultation justifiée d'un message ; accusés de lecture ; récupération du
+  propriétaire ; landing page complète ; import des anciennes données ; client TRON,
+  décimales TRON et script de déploiement Nile testés hors réseau ; zod 4 ;
+  e2e 20/20. Testnets publics : accès réseau vérifiés, bloqués par les clés et fonds
+  de test.

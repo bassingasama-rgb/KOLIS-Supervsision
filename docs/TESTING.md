@@ -41,10 +41,13 @@ Une même suite (`escrow.suite.ts`) est exécutée contre `KolisEscrowBSC` **et*
 | Gouvernance | aucune fonction de retrait dans l'ABI ; la pause ne bloque que les nouveaux dépôts ; timelock et règles de quorum ; changement du destinataire des frais sans effet rétroactif ; configurations dangereuses refusées au constructeur |
 | Jetons hostiles | jeton à frais de transfert rejeté ; jeton qui renvoie `false` sans transférer rejeté ; réentrance pendant la libération bloquée |
 
-**Résultat (9 décembre 2026) : 60 tests, 60 réussis, 0 échec.**
+| Déploiement TRON (`tron-deploy.test.ts`) | contre un nœud TRON simulé : refus d'un réseau autre que Nile (bloc de genèse), signature vérifiée par récupération d'adresse, transaction altérée (identifiant, type, bytecode, propriétaire) rejetée avant signature |
+
+**Résultat (9 décembre 2026) : 65 tests, 65 réussis, 0 échec.**
 
 Limite : le contrat TRON est testé sur l'EVM Hardhat, pas sur la machine virtuelle
-TRON réelle.
+TRON réelle ; le script de déploiement Nile est testé contre un nœud simulé, pas
+contre Nile.
 
 ## 2. API — `apps/api/test` (base SQLite en mémoire, chaîne Hardhat pour les flux on-chain)
 
@@ -57,8 +60,13 @@ TRON réelle.
 | `disputes.test.ts` | messagerie réservée aux parties, chiffrée au repos ; fonds conservés dans le séquestre d'origine pendant le litige |
 | `supervision.test.ts` | utilisateurs (recherche, restriction, suspension), droits par rôle ; signalements et modération ; indicateurs filtrés par permission ; paramètres (propriétaire seul, motif, invariants) ; supervision technique (aucun mainnet, Mobile Money non configuré) |
 | `token-decimals.test.ts` | décimales lues sur la chaîne ; un écart suspend uniquement le jeton concerné |
+| `tron-client.test.ts` | client TRON contre un faux TronGrid : décimales USDT TRC20 `OK` / `MISMATCH` / `UNREACHABLE`, conversion d'adresses Base58 ↔ hexadécimal |
+| `pricing.test.ts` | conversion centimes → unités de base pour 6 (TRC20) et 18 (BEP20) décimales, conversion FCFA → USD, grille de frais, sans flottant |
+| `legacy-import.test.ts` | import de l'ancienne base : simulation sans écriture, application, idempotence, comptes administrateurs et wallets archivés seulement, secrets masqués, archive immuable |
+| `finalisation.test.ts` | vérification et renvoi des codes, sessions et MFA des utilisateurs, profil vendeur public, notifications, filtres d'historique, accusés de lecture, signalement d'un message et consultation justifiée, codes de secours, sessions administrateurs, récupération contrôlée du propriétaire, sauvegarde, messages de validation en français |
+| `disputes-timeout.test.ts` | demande de compléments, note interne invisible des parties, remboursement à l'expiration d'un litige sans décision (temps de chaîne avancé de 30 jours) |
 
-**Résultat (9 décembre 2026) : 40 tests, 40 réussis, 0 échec.**
+**Résultat (9 décembre 2026) : 66 tests, 66 réussis, 0 échec.**
 
 ## 3. Bout en bout — `scripts/e2e.mjs`
 
@@ -80,21 +88,22 @@ Hardhat : les transactions sont **réellement** minées sur la chaîne locale.
 8. Vendeur : adresse de réception prouvée par signature + annonce publiée.
 9. Acheteur : commande puis paiement USDT de TEST dans le séquestre.
 10. Vendeur : expédition déclarée.
-11. Acheteur : litige déposé puis signé en chaîne (fonds bloqués dans le séquestre d'origine).
-12. Propriétaire : création d'un administrateur « Litiges » arbitre (validation renforcée).
-13. Arbitre : première connexion (MFA + nouveau mot de passe).
-14. Propriétaire : consultation encadrée des preuves + proposition 70 % acheteur.
-15. Arbitre : validation (2ᵉ administrateur) puis signature `approveRuling` depuis son wallet.
-16. Second arbitre : signature hors plateforme puis synchronisation (quorum 2/3).
-17. Exécution refusée avant le délai d'appel, puis exécutée après avancement du temps de la chaîne.
-18. Contrôle des soldes (séquestre vidé, aucun fonds conservé par la plateforme).
-19. Journal d'audit chaîné intègre.
+11. Messagerie : accusé « Lu », signalement d'un message par l'acheteur, consultation justifiée par l'administration (contenu masqué avant motif).
+12. Acheteur : litige déposé puis signé en chaîne (fonds bloqués dans le séquestre d'origine).
+13. Propriétaire : création d'un administrateur « Litiges » arbitre (validation renforcée).
+14. Arbitre : première connexion (MFA + nouveau mot de passe).
+15. Propriétaire : consultation encadrée des preuves + proposition 70 % acheteur.
+16. Arbitre : validation (2ᵉ administrateur) puis signature `approveRuling` depuis son wallet.
+17. Second arbitre : signature hors plateforme puis synchronisation (quorum 2/3).
+18. Exécution refusée avant le délai d'appel, puis exécutée après avancement du temps de la chaîne.
+19. Contrôle des soldes (séquestre vidé, aucun fonds conservé par la plateforme).
+20. Journal d'audit chaîné intègre.
 
 Options : `E2E_HEADED=1` (navigateur visible), `E2E_SCREENSHOTS=1`, `E2E_KEEP=1`
 (conserve le dossier temporaire). En cas d'échec, une capture d'écran est enregistrée
 dans le dossier temporaire indiqué.
 
-**Résultat (9 décembre 2026) : 19 étapes, 19 réussies.**
+**Résultat (9 décembre 2026) : 20 étapes, 20 réussies, aucune erreur JavaScript.**
 
 ## 4. Vérification d'une installation locale (9 décembre 2026)
 
@@ -131,9 +140,9 @@ seul canal) ; adresse de livraison obligatoire non signalée comme telle ; asté
 | Élément | État | Dépendance manquante |
 |---|---|---|
 | Déploiement et paiements sur BSC Testnet | non exécuté | clé de déploiement de test + tBNB (faucet) |
-| Déploiement et paiements sur TRON Nile | non exécuté ; script de déploiement à écrire | clé de test + TRX de test, TronWeb |
+| Déploiement et paiements sur TRON Nile | non exécuté ; script `deploy:tron-nile` écrit et testé contre un nœud simulé | clé de test + TRX de test (faucet Nile), adresses de gouvernance et d'arbitres |
 | Client TRON contre un contrat réel | non exécuté | contrat déployé sur Nile |
-| Vérification des décimales TRON | non implémentée | — |
+| Vérification des décimales TRON | implémentée et testée (faux TronGrid) ; lecture réelle en lecture seule de l'USDT TRC20 mainnet : 6 décimales | contrat de test Nile pour la vérification de bout en bout |
 | Envoi réel d'e-mails / SMS | non exécuté (boîte d'envoi locale) | SMTP, fournisseur SMS |
 | Orange Money, Moov Money, Wave | non intégré (« Non configuré ») | API, contrats et identifiants des opérateurs |
 | WalletConnect | non testé | `projectId` WalletConnect |

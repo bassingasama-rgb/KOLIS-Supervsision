@@ -129,3 +129,42 @@ Tests de référence : `contracts/test/*` (60), `apps/api/test/*` (40), `scripts
 5. Dépendances : migration zod 4, corrections `npm audit`.
 6. Testnets : procédures et scripts prêts, exécution dès réception des accès.
 7. Revue finale sécurité et cohérence entre les deux applications.
+
+## 7. État après travaux (9 décembre 2026)
+
+Résultats réellement exécutés à la fin des travaux : contrats **65/65**, API **66/66**,
+e2e **20/20 étapes** (aucune erreur JavaScript), `npm run typecheck` sans erreur,
+`npm audit --omit=dev` → **0 vulnérabilité**.
+
+| Élément (état initial) | État final | Preuve |
+|---|---|---|
+| Landing page (P) | T | sections avantages, sécurité et transparence, FAQ, CTA « Commencer maintenant » / « Découvrir le fonctionnement » ; contrôle Chromium (mobile 390 px) : liens, ancre `#fonctionnement`, FAQ dépliable, aucun débordement, aucune erreur JS |
+| Renvoi de code de vérification (D) | T | `finalisation.test.ts` |
+| Sessions utilisateur (D) | T | `finalisation.test.ts` |
+| MFA utilisateur (D) | T | `finalisation.test.ts` |
+| Profil vendeur public (D) | T | `finalisation.test.ts` |
+| Indication de lecture (D) | T | `finalisation.test.ts`, e2e étape 11 |
+| Signalement d'un message (N) | T | `finalisation.test.ts`, e2e étape 11 |
+| Remboursement à l'expiration du litige, synchronisation API (D) | T | `disputes-timeout.test.ts` |
+| Historique filtré (D) | T | `finalisation.test.ts` |
+| Notifications (D) | T | `finalisation.test.ts` ; lien direct vers l'onglet messagerie (e2e) |
+| Codes de secours MFA (D) | T | `finalisation.test.ts` |
+| Récupération du compte propriétaire (N) | T | `npm run admin:recover-owner` ; `finalisation.test.ts` |
+| Révocation de sessions, réinitialisation d'accès (D) | T | `finalisation.test.ts` |
+| Litiges : demande d'informations, notes internes (D) | T | `disputes-timeout.test.ts` — **fuite corrigée** : les notes internes étaient renvoyées aux parties |
+| Client / indexeur TRON (D) | T (contre faux TronGrid) | `tron-client.test.ts` ; jamais contre un contrat Nile réel |
+| Vérification des décimales TRON (N) | T | `tron-client.test.ts` ; lecture réelle (lecture seule) USDT TRC20 mainnet : 6 décimales |
+| Script de déploiement TRON Nile (N) | D | `contracts/test/tron-deploy.test.ts` (nœud simulé) ; **jamais exécuté** sur Nile |
+| Import des anciennes données (N) | T | `legacy-import.test.ts` ; exécution réelle sur l'archive fournie (2 utilisateurs et 4 annonces de démonstration importés, 13 lignes archivées, relance idempotente) |
+| Sauvegarde de la base (D) | T | `finalisation.test.ts` |
+| Dépendances vulnérables (P) | T (production) / accepté (développement) | zod 4 ; 17 alertes restantes limitées à Hardhat 2 (voir `docs/SECURITY.md` §11) |
+
+Restent **D** (développés, sans test navigateur dédié) : écran de réinitialisation du
+mot de passe, formulaire KYC avec fichiers, éditeur d'annonces, remboursement
+volontaire depuis l'interface, tableau de bord utilisateur, paiement TronLink.
+Leur logique serveur est couverte par les tests API.
+
+Restent **B** (accès externes) : BSC Testnet et TRON Nile (clé de déploiement de test,
+tBNB / TRX de test, adresses de gouvernance et d'arbitres), WalletConnect
+(`projectId`), e-mail / SMS, Mobile Money, audit indépendant. Les accès réseau ont été
+vérifiés : le RPC BSC Testnet répond (chainId 97) et TronGrid Nile est joignable.

@@ -3,6 +3,52 @@
 Format inspiré de « Keep a Changelog ». Version de travail : 2.0.0 (non publiée,
 phase de test — aucun déploiement en production ni sur le Mainnet).
 
+## [Non publié] — 2026-12-09 (finalisation)
+
+### Ajouté
+
+- Audit de finalisation à partir du code réel (`docs/AUDIT_FINALISATION.md`).
+- Import contrôlé des anciennes données (`npm run db:import-legacy -- --source <fichier>`,
+  simulation par défaut, `--apply` avec sauvegarde préalable) : utilisateurs et annonces
+  repris comme données de démonstration, le reste archivé dans `legacy_records`
+  (migration `0002`, table immuable, secrets masqués).
+- Récupération contrôlée du compte propriétaire en ligne de commande
+  (`npm run admin:recover-owner`), journalisée.
+- Signalement d'un message par une partie ; consultation du seul message signalé par
+  l'administration, avec motif obligatoire et journalisation.
+- Accusés « Envoyé » / « Lu » dans la messagerie.
+- Landing page : avantages acheteurs et vendeurs, sécurité et transparence, FAQ,
+  appels à l'action « Commencer maintenant » et « Découvrir le fonctionnement ».
+- TRON : vérification des décimales de l'USDT TRC20 au démarrage (TronGrid, lecture
+  seule) ; script `deploy:tron-nile` (sans dépendance TronWeb, refuse tout réseau autre
+  que Nile, vérifie la transaction avant signature) ; `npm run chain:check-tokens`.
+- Tests : 26 tests API (66 au total), 5 tests contrats (65), étape e2e messagerie (20).
+
+### Modifié
+
+- zod 3 → 4 (avis de sécurité GHSA-mrhx-c7xc-m3w5) ; messages de validation en français
+  conservés. `npm audit --omit=dev` : 0 vulnérabilité.
+- La page commande ouvre directement l'onglet demandé (`?tab=messages`).
+
+### Corrigé
+
+- **Sécurité** : les notes internes d'un litige (`ADMIN_NOTE`) étaient renvoyées à
+  l'acheteur et au vendeur dans la chronologie ; elles sont désormais réservées à
+  l'administration.
+- Messagerie : `useEffect` renvoyant la promesse de `scrollIntoView` (erreur React sur
+  Chromium récent).
+- `docs/AUDIT_EXISTANT.md` mentionnait à tort un script d'import existant.
+
+### Rétabli
+
+- Scripts npm `db:import-legacy` et `deploy:tron-nile`, désormais adossés à des
+  fichiers réels et testés.
+
+### Connu
+
+- 17 alertes `npm audit` restantes, limitées aux outils de développement des contrats
+  (Hardhat 2) ; migration Hardhat 3 à planifier.
+
 ## [Non publié] — 2026-12-09
 
 ### Ajouté
