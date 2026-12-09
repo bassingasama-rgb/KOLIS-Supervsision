@@ -73,9 +73,47 @@ Dans un second terminal :
 npm run contracts:deploy:local
 ```
 
-Puis mettez `KOLIS_NETWORKS=local` dans `apps/api/.env` et relancez `npm run dev`.
-Les comptes de test Hardhat 1 et 2 reçoivent 1 000 tUSDT et 1 000 tUSDC de test ;
-importez-les dans MetaMask (réseau `http://127.0.0.1:8545`, chainId 31337).
+Le déploiement compile d'abord les contrats. Mettez ensuite `KOLIS_NETWORKS=local`
+dans `apps/api/.env` et relancez `npm run dev`. Les comptes de test Hardhat 1 et 2
+reçoivent 1 000 tUSDT et 1 000 tUSDC de test.
+
+La chaîne locale repart de zéro à chaque redémarrage de `npm run chain:local` :
+relancez alors `npm run contracts:deploy:local` (les adresses restent identiques).
+
+### Vérifier que tout tourne
+
+| Adresse | Attendu |
+|---|---|
+| http://127.0.0.1:4000 | JSON `{"service":"kolis-api","status":"ok",…}` |
+| http://127.0.0.1:4000/health | `{"status":"ok",…}` |
+| http://localhost:5173 | page d'accueil KOLIS-BF |
+| http://localhost:5174 | écran de connexion KOLIS SUPERVISION ADMIN |
+
+Remarques :
+
+- Ouvrez les deux applications via `localhost` (et non `127.0.0.1`) : ce sont les
+  origines autorisées par défaut (`WEB_ORIGIN`, `ADMIN_ORIGIN`).
+- Le message `ExperimentalWarning: SQLite is an experimental feature` affiché par
+  Node 22 est normal.
+- Sans SMTP ni fournisseur SMS, les codes de vérification s'affichent sur la page
+  de vérification (mode développement uniquement). Un canal vérifié (e-mail **ou**
+  téléphone) suffit pour accéder à l'espace personnel.
+- Les inscriptions sont limitées à 10 par heure et par adresse IP : redémarrez l'API
+  pour remettre ce compteur à zéro pendant vos essais.
+- Pour payer depuis MetaMask, importez les clés des comptes de test 1 et 2 affichées
+  par `npm run chain:local` (comptes publics Hardhat, sans aucune valeur), sur le
+  réseau `http://127.0.0.1:8545`, chainId 31337, puis importez le jeton tUSDT dont
+  l'adresse figure dans `config/networks/local.deployed.json`.
+
+### Windows
+
+Les commandes npm et les scripts du projet sont écrits pour fonctionner aussi sous
+Windows (PowerShell), mais n'ont **pas encore été exécutés sur une machine Windows**.
+Seule différence connue : la copie du modèle de configuration se fait avec :
+
+```powershell
+Copy-Item apps/api/.env.example apps/api/.env
+```
 
 ## Tests
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CheckCheck, Gavel, IdCard, Plus, ShoppingBag, Store, Wallet } from 'lucide-react';
+import { Bell, CheckCheck, Gavel, IdCard, Plus, ShieldCheck, ShoppingBag, Store, Wallet } from 'lucide-react';
 import { KYC_STATUS_LABEL, ORDER_STATUS_LABEL, UEMOA_COUNTRIES } from '@kolis/shared';
 import {
   Alert,
@@ -53,6 +53,7 @@ export function DashboardPage() {
   const openDisputes = disputes.data?.items.filter((d) => d.status !== 'CLOSED').length;
 
   const todo: Array<{ to: string; icon: React.ReactNode; text: string }> = [];
+  if (me && (!me.emailVerified || !me.phoneVerified)) todo.push({ to: '/verify', icon: <ShieldCheck className="size-5" />, text: `Confirmez votre ${me.emailVerified ? 'numéro de téléphone' : 'adresse e-mail'} pour sécuriser la récupération de votre compte.` });
   if (me && !isKycApproved(me) && !['PENDING', 'IN_REVIEW'].includes(me.kycStatus)) todo.push({ to: '/app/kyc', icon: <IdCard className="size-5" />, text: 'Vérifiez votre identité pour vendre et recevoir des paiements.' });
   if (wallets.data && wallets.data.connections.length === 0) todo.push({ to: '/app/wallets', icon: <Wallet className="size-5" />, text: 'Connectez un wallet pour payer en séquestre.' });
   if (me && isKycApproved(me) && wallets.data && !wallets.data.receivingAddresses.some((a) => a.status === 'ACTIVE')) todo.push({ to: '/app/wallets', icon: <Wallet className="size-5" />, text: 'Enregistrez une adresse de réception pour être payé.' });

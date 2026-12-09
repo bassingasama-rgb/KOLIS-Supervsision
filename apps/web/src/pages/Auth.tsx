@@ -136,7 +136,8 @@ export function Verify() {
   }, [verified, navigate]);
   if (loading) return <Spinner />;
   if (!me) return <Navigate to="/login" replace />;
-  const done = verified;
+  /** Un canal vérifié suffit pour accéder à l'espace (règle du serveur) ; le second peut être confirmé plus tard. */
+  const done = me.user.emailVerified || me.user.phoneVerified;
   const Row = ({ channel, ok, label, target }: { channel: 'EMAIL' | 'PHONE'; ok: boolean; label: string; target: string }) => (
     <form
       className="space-y-2"
@@ -166,15 +167,18 @@ export function Verify() {
         <Row channel="PHONE" ok={me.user.phoneVerified} label="Téléphone" target={me.user.phone} />
         {verify.error ? <Alert tone="danger">{errorMessage(verify.error)}</Alert> : null}
         {resend.error ? <Alert tone="danger">{errorMessage(resend.error)}</Alert> : null}
-        {dev && !done && (
+        {dev && !verified && (
           <Alert tone="warning" title="Mode développement">
             Aucun fournisseur e-mail/SMS n'est configuré : les codes sont affichés ici (jamais en production). E-mail : <code>{dev.email ?? '—'}</code> · Téléphone : <code>{dev.phone ?? '—'}</code>
           </Alert>
         )}
         {done && (
-          <Button className="w-full" onClick={() => { sessionStorage.removeItem('kolis-dev-codes'); navigate('/app'); }}>
-            Accéder à mon espace
-          </Button>
+          <>
+            {!verified && <p className="text-sm text-slate-600">Un canal est vérifié : vous pouvez accéder à votre espace et confirmer l'autre plus tard depuis cette page.</p>}
+            <Button className="w-full" onClick={() => { sessionStorage.removeItem('kolis-dev-codes'); navigate('/app'); }}>
+              Accéder à mon espace
+            </Button>
+          </>
         )}
       </div>
     </AuthShell>

@@ -33,6 +33,17 @@ export function createApp(): Express {
   const webOrigins = () => [config.webOrigin, ...config.extraOrigins];
   const adminOrigins = () => [config.adminOrigin, ...config.extraOrigins];
 
+  // Racine : simple carte d'orientation (aucune donnée sensible), pour vérifier d'un coup d'œil que l'API tourne.
+  app.get('/', (_req, res) => {
+    res.json({
+      service: 'kolis-api',
+      status: 'ok',
+      env: config.env,
+      endpoints: { health: '/health', public: '/api', admin: '/admin-api' },
+      documentation: 'docs/API.md'
+    });
+  });
+
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'kolis-api', env: config.env, time: new Date().toISOString() });
   });

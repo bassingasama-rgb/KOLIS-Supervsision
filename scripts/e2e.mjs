@@ -61,6 +61,7 @@ const ANYONE = acct(7);
 
 /* ------------------------------------------------------------------ Outils */
 
+const IS_WIN = process.platform === 'win32';
 const children = [];
 const results = [];
 let failed = false;
@@ -77,7 +78,7 @@ function step(name) {
 }
 
 function start(name, cmd, args, opts) {
-  const child = spawn(cmd, args, { ...opts, env: { ...process.env, ...opts.env }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const child = spawn(cmd, args, { ...opts, env: { ...process.env, ...opts.env }, stdio: ['ignore', 'pipe', 'pipe'], detached: !IS_WIN, shell: IS_WIN });
   let log = '';
   child.stdout.on('data', (d) => (log += d));
   child.stderr.on('data', (d) => (log += d));
@@ -87,7 +88,7 @@ function start(name, cmd, args, opts) {
 
 function run(cmd, args, opts) {
   return new Promise((ok, ko) => {
-    const child = spawn(cmd, args, { ...opts, env: { ...process.env, ...opts.env }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { ...opts, env: { ...process.env, ...opts.env }, stdio: ['ignore', 'pipe', 'pipe'], shell: IS_WIN });
     let log = '';
     child.stdout.on('data', (d) => (log += d));
     child.stderr.on('data', (d) => (log += d));
@@ -509,7 +510,9 @@ async function cleanup() {
   await browser?.close().catch(() => {});
   for (const c of children) {
     try {
-      process.kill(-c.child.pid, 'SIGTERM');
+      // Windows : pas de groupe de processus POSIX, on arrête l'arbre avec taskkill.
+      if (IS_WIN) spawn('taskkill', ['/pid', String(c.child.pid), '/T', '/F'], { stdio: 'ignore' });
+      else process.kill(-c.child.pid, 'SIGTERM');
     } catch {
       /* déjà arrêté */
     }

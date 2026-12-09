@@ -96,11 +96,37 @@ dans le dossier temporaire indiqué.
 
 **Résultat (9 décembre 2026) : 19 étapes, 19 réussies.**
 
-## 4. Vérification des types
+## 4. Vérification d'une installation locale (9 décembre 2026)
+
+Procédure suivie à partir d'un **clone neuf** de la branche, exactement comme dans le
+README (`npm install`, copie de `.env.example`, `KOLIS_NETWORKS=local`,
+`npm run chain:local`, `npm run contracts:deploy:local`, `npm run admin:create-owner`,
+`npm run dev`), sur les ports standard 4000 / 5173 / 5174 / 8545, dans un conteneur
+Linux (Node 22.23, npm 10.9) — pas sur le PC du propriétaire ni sous Windows.
+
+Vérifications dans un vrai navigateur (Chromium), contre les serveurs lancés :
+API (racine, `/health`, chaîne 31337) ; 8 pages publiques de KOLIS-BF ; inscription
+et vérification par les formulaires ; déconnexion/connexion ; 8 pages de l'espace
+personnel ; KYC ; connexion du propriétaire avec MFA ; validation des KYC dans
+l'administration ; 15 pages de l'administration ; supervision technique (décimales
+`OK`, aucun Mainnet) ; adresse de réception signée ; recherche → annonce → commande ;
+paiement de 16 tUSDT dans le séquestre avec un wallet injecté ; expédition ;
+messagerie ; confirmation de réception signée (vendeur +15 tUSDT, frais 1 tUSDT,
+séquestre vidé) ; fiche transaction côté admin ; audit chaîné intègre ; aucune
+erreur 5xx ni JavaScript.
+
+**Résultat final : 20 vérifications sur 20.** Problèmes trouvés et corrigés en route :
+déploiement local impossible sur un clone neuf (contrats non compilés) ; clés vides
+du `.env` refusées au lieu d'être générées ; racine de l'API en 404 ; espace personnel
+inaccessible tant que le téléphone n'était pas vérifié (le serveur, lui, accepte un
+seul canal) ; adresse de livraison obligatoire non signalée comme telle ; astérisque
+« obligatoire » lu par les lecteurs d'écran ; lancement de `npx` incompatible Windows.
+
+## 5. Vérification des types
 
 `npm run typecheck` : `shared`, `ui`, `api`, `web`, `admin`, `contracts` — sans erreur.
 
-## 5. Non exécuté / dépendances externes
+## 6. Non exécuté / dépendances externes
 
 | Élément | État | Dépendance manquante |
 |---|---|---|
@@ -112,4 +138,6 @@ dans le dossier temporaire indiqué.
 | Orange Money, Moov Money, Wave | non intégré (« Non configuré ») | API, contrats et identifiants des opérateurs |
 | WalletConnect | non testé | `projectId` WalletConnect |
 | Parcours KOLIS-BF hors litige en navigateur (livraison confirmée, remboursement) | couverts par les tests API, pas par le test e2e | — |
+| Installation sur un PC Windows | non exécutée | machine Windows du propriétaire |
+| Paiement avec une vraie extension MetaMask | non exécuté (wallet injecté) | navigateur avec MetaMask |
 | Audit de sécurité indépendant | non réalisé | prestataire externe |

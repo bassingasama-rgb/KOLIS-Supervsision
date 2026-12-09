@@ -269,7 +269,7 @@ function OrderModal({ open, onClose, listing, onSubmit, pending, error, kycOk }:
         {listing.kind === 'PRODUCT' && (
           <Field label="Quantité">{(p) => <Input {...p} type="number" min={1} max={listing.quantity} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))} />}</Field>
         )}
-        <Field label={listing.kind === 'SERVICE' ? 'Lieu de la prestation' : 'Adresse de livraison'} hint="Quartier, ville, repère.">
+        <Field label={listing.kind === 'SERVICE' ? 'Lieu de la prestation' : 'Adresse de livraison'} hint="Quartier, ville, repère." required={listing.kind === 'PRODUCT'}>
           {(p) => <Textarea {...p} rows={2} value={address} onChange={(e) => setAddress(e.target.value)} />}
         </Field>
         <Field label="Note au vendeur (facultatif)">{(p) => <Textarea {...p} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>

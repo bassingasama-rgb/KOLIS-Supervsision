@@ -8,6 +8,7 @@ strictement séparés :
 | `/api` | KOLIS-BF (`apps/web`) | cookie utilisateur |
 | `/admin-api` | KOLIS SUPERVISION ADMIN (`apps/admin`) | cookie administrateur (distinct) |
 | `/media` | images publiques des annonces (lecture seule) | aucune |
+| `/` | état du service et points d'entrée (aucune donnée) | aucune |
 | `/health` | supervision technique | aucune |
 
 Une session utilisateur ne donne aucun accès à `/admin-api`, et inversement.

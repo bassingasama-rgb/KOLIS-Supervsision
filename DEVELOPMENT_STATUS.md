@@ -102,3 +102,7 @@ Exécution du 9 décembre 2026 :
   API, contrats, frontends KOLIS-BF et admin ; test de bout en bout ; vérification
   des décimales BSC ; retrait des scripts npm pointant vers des fichiers absents
   (`db:import-legacy`, `deploy:tron-nile`) ; documentation complète.
+- **2026-12-09 (suite)** : vérification d'une installation neuve sur les ports standard
+  (20/20 dans le navigateur, paiement et libération sur chaîne locale) ; 7 problèmes
+  corrigés (voir `CHANGELOG.md`). Non vérifié : PC Windows du propriétaire, vraie
+  extension MetaMask.

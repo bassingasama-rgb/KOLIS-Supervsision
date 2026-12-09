@@ -40,6 +40,20 @@ phase de test — aucun déploiement en production ni sur le Mainnet).
 - Dates affichées à l'heure de Ouagadougou et montants en unités lisibles dans les
   historiques de commande et de litige.
 
+### Corrigé (vérification d'une installation neuve)
+
+- `contracts:deploy:local` et `deploy:bsc-testnet` compilent les contrats avant de
+  déployer (échec sur un clone neuf).
+- Une variable vide dans `apps/api/.env` (ex. `DATA_ENCRYPTION_KEY=`) est traitée comme
+  absente : les clés de développement sont générées au lieu de bloquer le démarrage.
+- La racine de l'API (`/`) répond par un état de service au lieu d'une erreur 404.
+- KOLIS-BF : un seul canal vérifié (e-mail ou téléphone) suffit pour accéder à l'espace
+  personnel, comme côté serveur ; un rappel invite à vérifier le second.
+- Adresse de livraison signalée comme obligatoire pour les produits.
+- Champs obligatoires : astérisque masqué aux lecteurs d'écran, mention « obligatoire »
+  et `aria-required`.
+- `npm run chain:local` et le test e2e lancent `npx` de façon compatible Windows.
+
 ### Retiré
 
 - Scripts npm `db:import-legacy` et `deploy:tron-nile`, qui pointaient vers des

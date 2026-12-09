@@ -8,8 +8,8 @@
     "compile": "tsx scripts/compile.ts",
     "test": "tsx scripts/compile.ts && node --import tsx --test --test-concurrency=1 \"test/**/*.test.ts\"",
     "chain:local": "tsx scripts/local-chain.ts",
-    "deploy:local": "tsx scripts/deploy-local.ts",
-    "deploy:bsc-testnet": "tsx scripts/deploy-bsc-testnet.ts",
+    "deploy:local": "tsx scripts/compile.ts && tsx scripts/deploy-local.ts",
+    "deploy:bsc-testnet": "tsx scripts/compile.ts && tsx scripts/deploy-bsc-testnet.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {

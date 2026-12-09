@@ -43,7 +43,7 @@ export function Button({ variant = 'primary', size = 'md', loading, className, c
 
 /* -------------------------------------------------------------- Formulaires */
 
-export function Field({ label, error, hint, children, id, required }: { label: string; error?: string; hint?: ReactNode; children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }) => ReactNode; id?: string; required?: boolean }) {
+export function Field({ label, error, hint, children, id, required }: { label: string; error?: string; hint?: ReactNode; children: (props: { id: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; 'aria-required'?: boolean }) => ReactNode; id?: string; required?: boolean }) {
   const auto = useId();
   const fid = id ?? auto;
   const describedBy = error ? `${fid}-err` : hint ? `${fid}-hint` : undefined;
@@ -51,9 +51,9 @@ export function Field({ label, error, hint, children, id, required }: { label: s
     <div className="space-y-1.5">
       <label htmlFor={fid} className="block text-sm font-medium text-slate-700">
         {label}
-        {required && <span className="text-red-600"> *</span>}
+        {required && (<><span className="text-red-600" aria-hidden> *</span><span className="sr-only"> (obligatoire)</span></>)}
       </label>
-      {children({ id: fid, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
+      {children({ id: fid, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, 'aria-required': required ? true : undefined })}
       {error ? (
         <p id={`${fid}-err`} className="text-sm text-red-600">
           {error}

@@ -62,7 +62,9 @@ const schema = z.object({
   PROTECTION_WINDOW_HOURS: z.coerce.number().int().min(24).max(24 * 90).default(24 * 21)
 });
 
-const parsed = schema.safeParse(process.env);
+// Une variable laissée vide dans .env (ex. `DATA_ENCRYPTION_KEY=` du modèle) vaut « non définie ».
+const rawEnv = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined && v.trim() !== ''));
+const parsed = schema.safeParse(rawEnv);
 if (!parsed.success) {
   const lines = parsed.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
   throw new Error(`Configuration invalide :\n${lines}`);

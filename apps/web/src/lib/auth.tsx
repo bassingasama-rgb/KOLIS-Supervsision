@@ -66,13 +66,17 @@ export function useAuth() {
   return useContext(Ctx);
 }
 
-/** Protège l'espace connecté ; renvoie vers la vérification si les canaux ne sont pas confirmés. */
+/**
+ * Protège l'espace connecté. Comme le serveur (`assertContactVerified`), il suffit
+ * qu'UN canal (e-mail OU téléphone) soit vérifié : le second reste proposé, sans
+ * bloquer l'accès (un fournisseur SMS peut ne pas être disponible).
+ */
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <Spinner />;
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
-  if ((!me.user.emailVerified || !me.user.phoneVerified) && loc.pathname !== '/verify') return <Navigate to="/verify" replace />;
+  if (!me.user.emailVerified && !me.user.phoneVerified && loc.pathname !== '/verify') return <Navigate to="/verify" replace />;
   return <>{children}</>;
 }
 
