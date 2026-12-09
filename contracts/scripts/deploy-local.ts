@@ -91,7 +91,7 @@ const out = {
   governance: gov.address,
   feeRecipient: acct(3).address
 };
-const file = resolve(ROOT, '..', 'config', 'networks', 'local.deployed.json');
+const file = process.env.LOCAL_DEPLOY_OUT ? resolve(process.env.LOCAL_DEPLOY_OUT) : resolve(ROOT, '..', 'config', 'networks', 'local.deployed.json');
 writeFileSync(file, JSON.stringify(out, null, 2));
 console.log(`✔ KolisEscrowBSC (local) : ${escrow.address}`);
 console.log(`✔ tUSDT : ${usdt.address}   tUSDC : ${usdc.address}`);

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, FileLock2, Gavel, Paperclip, PenLine, RefreshCw, UserCheck, Wallet } from 'lucide-react';
-import { DISPUTE_REASON_LABEL, DISPUTE_STATUS_LABEL, ESCROW_STATUS_LABEL, ORDER_STATUS_LABEL, PAYMENT_ASSET_INFO, type PaymentAsset } from '@kolis/shared';
+import { ACCOUNT_STATUS_LABEL, DISPUTE_REASON_LABEL, DISPUTE_STATUS_LABEL, ESCROW_STATUS_LABEL, KYC_STATUS_LABEL, ORDER_STATUS_LABEL, PAYMENT_ASSET_INFO, type PaymentAsset } from '@kolis/shared';
 import { Alert, Badge, Button, Card, DefinitionList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, Select, Spinner, StatusBadge, Tabs, Textarea, errorMessage, formatBaseUnits, formatDateTime, formatUsdCents, useToast } from '@kolis/ui';
 import { callEscrow, walletError, type Family } from '@kolis/ui/wallet';
 import { api } from '../lib/api.ts';
@@ -10,6 +10,7 @@ import { useAdmin } from '../lib/auth.tsx';
 import { useElevated } from '../lib/stepUp.tsx';
 
 const reasonLabel = (r: string) => DISPUTE_REASON_LABEL[r as keyof typeof DISPUTE_REASON_LABEL] ?? r;
+const DECISION_STATUS_LABEL: Record<string, string> = { PROPOSED: 'Proposée', APPROVED: 'Validée — signatures d\'arbitres attendues', REJECTED: 'Refusée', EXECUTED: 'Exécutée par le contrat', APPEALED: 'Contestée (appel)', SUPERSEDED: 'Remplacée' };
 const AUTHOR: Record<string, string> = { BUYER: 'Acheteur', SELLER: 'Vendeur', ADMIN: 'Administration', SYSTEM: 'Système', CHAIN: 'Blockchain', USER: 'Utilisateur' };
 
 interface DisputeRow {
@@ -257,7 +258,7 @@ export function DisputeDetailPage() {
                   <li key={x.id} className="rounded-lg border border-slate-200 p-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-semibold">Tour {x.round} — {x.buyerPercent} % à l'acheteur / {100 - x.buyerPercent} % au vendeur</p>
-                      <StatusBadge status={x.status} />
+                      <StatusBadge status={x.status} labels={DECISION_STATUS_LABEL} />
                     </div>
                     <p className="mt-2 whitespace-pre-line text-slate-700">{x.justification}</p>
                     <p className="mt-2 text-xs text-slate-500">
@@ -309,9 +310,10 @@ export function DisputeDetailPage() {
                   <Button variant="ghost" onClick={() => setModal('sync')}><RefreshCw className="size-4" aria-hidden /> Synchroniser une transaction</Button>
                 )}
               </div>
-              {chainMsg && <Alert tone={chainMsg.tone} className="mt-3">{chainMsg.text}</Alert>}
             </Card>
           )}
+          {/* Hors de la carte : celle-ci disparaît dès que le contrat a exécuté la décision. */}
+          {chainMsg && <Alert tone={chainMsg.tone}>{chainMsg.text}</Alert>}
           <Card title="Chronologie">
             <ol className="space-y-2 text-sm">
               {d.timeline.map((e, i) => (
@@ -364,7 +366,7 @@ export function DisputeDetailPage() {
               <Card key={label as string} title={label as string}>
                 <p className="font-medium">{can(['users.view', 'support.view']) ? <Link to={`/users/${party.id}`} className="underline">{party.displayName}</Link> : party.displayName}</p>
                 <p className="text-sm text-slate-600">{party.email}</p>
-                <p className="mt-1 flex gap-2"><StatusBadge status={party.kycStatus} /> <StatusBadge status={party.accountStatus} /></p>
+                <p className="mt-1 flex flex-wrap gap-2"><StatusBadge status={party.kycStatus} labels={KYC_STATUS_LABEL} /> <StatusBadge status={party.accountStatus} labels={ACCOUNT_STATUS_LABEL} /></p>
               </Card>
             );
           })}

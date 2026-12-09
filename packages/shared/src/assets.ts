@@ -76,7 +76,8 @@ export function assetsForFamily(family: NetworkFamily): PaymentAsset[] {
 }
 
 /** Formate un montant en unités de base (BigInt sous forme de chaîne) avec `decimals`. */
-export function formatBaseUnits(baseUnits: string | bigint, decimals: number, maxFraction = 2): string {
+export function formatBaseUnits(baseUnits: string | bigint | null | undefined, decimals: number | null | undefined, maxFraction = 2): string {
+  if (baseUnits === null || baseUnits === undefined || baseUnits === '' || decimals === null || decimals === undefined) return '—';
   const value = typeof baseUnits === 'bigint' ? baseUnits : BigInt(baseUnits);
   const negative = value < 0n;
   const abs = negative ? -value : value;

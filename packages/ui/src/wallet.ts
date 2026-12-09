@@ -10,7 +10,7 @@
  * est signée par l'utilisateur dans son wallet. L'approbation de dépense est
  * TOUJOURS limitée au montant exact de la commande.
  */
-import { createPublicClient, createWalletClient, custom, defineChain, getAddress, parseAbi, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, custom, decodeErrorResult, defineChain, getAddress, parseAbi, type Address, type Hex } from 'viem';
 
 export type Family = 'BSC' | 'TRON';
 
@@ -24,8 +24,70 @@ export const ESCROW_ABI = parseAbi([
   'function appeal(bytes32 orderRef)',
   'function executeRuling(bytes32 orderRef)',
   'function refundOnDisputeTimeout(bytes32 orderRef)',
-  'function approveRuling(bytes32 orderRef, uint16 buyerBps, bytes32 rulingHash)'
+  'function approveRuling(bytes32 orderRef, uint16 buyerBps, bytes32 rulingHash)',
+  // Erreurs du contrat : permettent au wallet et à l'interface d'expliquer un refus.
+  'error DepositsArePaused()',
+  'error OrderExpired()',
+  'error InvalidSignature()',
+  'error AlreadyUsed()',
+  'error InvalidAmount()',
+  'error TokenNotAllowed()',
+  'error NotBuyer()',
+  'error NotParty()',
+  'error WrongStatus()',
+  'error TooEarly()',
+  'error TooLate()',
+  'error NotArbitrator()',
+  'error ArbitratorIsParty()',
+  'error AlreadyApproved()',
+  'error InvalidBps()',
+  'error RulingPending()',
+  'error NoRuling()',
+  'error AlreadyAppealed()',
+  'error TransferFailed()',
+  'error BalanceMismatch()'
 ]);
+
+/** Explication en français des refus du contrat de séquestre. */
+const CONTRACT_ERROR_LABEL: Record<string, string> = {
+  DepositsArePaused: 'Les nouveaux dépôts sont suspendus sur ce contrat (les fonds déjà déposés restent protégés).',
+  OrderExpired: 'L\'autorisation de paiement a expiré : préparez un nouveau paiement.',
+  InvalidSignature: 'Autorisation de paiement invalide pour ce contrat.',
+  AlreadyUsed: 'Cette commande a déjà été payée dans le contrat.',
+  InvalidAmount: 'Montant refusé par le contrat.',
+  TokenNotAllowed: 'Ce jeton n\'est pas accepté par le contrat.',
+  NotBuyer: 'Seul le wallet acheteur de la commande peut effectuer cette opération.',
+  NotParty: 'Seuls les wallets acheteur et vendeur de la commande peuvent effectuer cette opération.',
+  WrongStatus: 'Opération impossible dans l\'état actuel du séquestre.',
+  TooEarly: 'Trop tôt : le délai prévu par le contrat (protection ou appel) n\'est pas encore écoulé.',
+  TooLate: 'Trop tard : le délai prévu par le contrat est dépassé.',
+  NotArbitrator: 'Ce wallet n\'est pas habilité comme arbitre par le contrat.',
+  ArbitratorIsParty: 'Un arbitre ne peut pas statuer sur une commande dont il est partie.',
+  AlreadyApproved: 'Ce wallet d\'arbitre a déjà approuvé cette décision.',
+  InvalidBps: 'Répartition invalide (0 à 100 %).',
+  RulingPending: 'Une décision est déjà en cours pour ce litige.',
+  NoRuling: 'Aucune décision exécutable : le quorum d\'arbitres n\'est pas atteint.',
+  AlreadyAppealed: 'Un appel a déjà été formé pour ce tour.',
+  TransferFailed: 'Le transfert du jeton a échoué.',
+  BalanceMismatch: 'Le jeton n\'a pas transféré le montant attendu (jeton non standard).'
+};
+
+/** Nom de l'erreur du contrat contenue dans un échec de transaction, si elle est identifiable. */
+function contractErrorName(e: unknown): string | null {
+  for (let cur: any = e, i = 0; cur && i < 8; cur = cur.cause, i++) {
+    if (typeof cur.data?.errorName === 'string') return cur.data.errorName;
+    if (typeof cur.errorName === 'string') return cur.errorName;
+  }
+  const raw = JSON.stringify(e, Object.getOwnPropertyNames(e ?? {})) + String((e as any)?.message ?? '');
+  for (const m of raw.matchAll(/0x[0-9a-fA-F]{8}\b/g)) {
+    try {
+      return decodeErrorResult({ abi: ESCROW_ABI, data: m[0] as Hex }).errorName;
+    } catch {
+      /* sélecteur inconnu */
+    }
+  }
+  return null;
+}
 
 export const ERC20_ABI = parseAbi(['function approve(address spender, uint256 value) returns (bool)', 'function allowance(address owner, address spender) view returns (uint256)', 'function balanceOf(address owner) view returns (uint256)']);
 
@@ -234,6 +296,8 @@ export async function callEscrow(opts: { family: Family; networkId: string; chai
 
 /** Message d'erreur lisible pour un refus ou un échec de wallet. */
 export function walletError(e: unknown): string {
+  const name = contractErrorName(e);
+  if (name && CONTRACT_ERROR_LABEL[name]) return `Refusé par le contrat — ${CONTRACT_ERROR_LABEL[name]} (${name})`;
   const m = (e as any)?.shortMessage ?? (e as any)?.message ?? String(e);
   if (/user rejected|denied|rejected the request|cancel/i.test(m)) return 'Opération refusée dans le wallet. Aucun fonds n\'a été déplacé.';
   if (/insufficient funds/i.test(m)) return 'Solde insuffisant pour les frais de réseau (gas).';

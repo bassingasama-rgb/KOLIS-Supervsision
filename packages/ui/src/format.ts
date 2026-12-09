@@ -18,17 +18,8 @@ export function formatUsdCents(cents: number | null | undefined): string {
   return `${neg ? '-' : ''}${xof.format(units)},${rest} $`;
 }
 
-/** Unités de base (chaîne entière) → montant décimal exact, sans flottant. */
-export function formatBaseUnits(value: string | null | undefined, decimals: number | null | undefined, maxFraction = 2): string {
-  if (!value || decimals === null || decimals === undefined) return '—';
-  const v = BigInt(value);
-  const base = 10n ** BigInt(decimals);
-  const whole = v / base;
-  let frac = (v % base).toString().padStart(decimals, '0').slice(0, maxFraction);
-  frac = frac.replace(/0+$/, '');
-  const w = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); // groupement sans passer par Number
-  return frac.length ? `${w},${frac.padEnd(Math.min(2, maxFraction), '0')}` : w;
-}
+/** Partagé avec l'API (calcul entier, sans flottant). */
+export { formatBaseUnits } from '@kolis/shared';
 
 const dateFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' });
 const dateTimeFmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });

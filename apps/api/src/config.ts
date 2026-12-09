@@ -46,6 +46,8 @@ const schema = z.object({
   ADMIN_IDLE_MINUTES: z.coerce.number().int().min(5).max(240).default(30),
   /** Réseaux chargés : noms de fichiers de config/networks (sans .json), séparés par des virgules. */
   KOLIS_NETWORKS: z.string().default(''),
+  /** Fichier de la chaîne locale (par défaut config/networks/local.deployed.json) — sert à isoler les tests de bout en bout. */
+  LOCAL_NETWORK_FILE: z.string().optional(),
   CHAIN_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).default(15000),
   WORKER_INTERVAL_MS: z.coerce.number().int().min(250).default(3000),
   /** Expédition des e-mails : vide = boîte d'envoi locale (aucun envoi réel). */
@@ -122,6 +124,7 @@ export const config = {
   adminSessionTtlHours: env.ADMIN_SESSION_TTL_HOURS,
   adminIdleMinutes: env.ADMIN_IDLE_MINUTES,
   networks: env.KOLIS_NETWORKS.split(',').map((s) => s.trim()).filter(Boolean),
+  localNetworkFile: env.LOCAL_NETWORK_FILE ?? null,
   chainPollIntervalMs: env.CHAIN_POLL_INTERVAL_MS,
   workerIntervalMs: env.WORKER_INTERVAL_MS,
   smtpUrl: env.SMTP_URL,

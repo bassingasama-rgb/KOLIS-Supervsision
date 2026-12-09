@@ -164,8 +164,31 @@ export function toneOf(status: string): Tone {
   return 'neutral';
 }
 
+/** Libellés par défaut des statuts techniques courants (paiements, frais, adresses, décisions…). */
+const COMMON_STATUS_LABEL: Readonly<Record<string, string>> = {
+  ACTIVE: 'Actif',
+  PENDING: 'En attente',
+  DETECTED: 'Détecté',
+  CONFIRMED: 'Confirmé',
+  COMPLETED: 'Terminé',
+  COLLECTED: 'Perçus',
+  REFUNDED: 'Remboursé',
+  FAILED: 'Échec',
+  INVALID: 'Non conforme',
+  REVOKED: 'Révoqué',
+  CANCELLED: 'Annulé',
+  EXPIRED: 'Expiré',
+  APPROVED: 'Approuvé',
+  REJECTED: 'Rejeté',
+  PROPOSED: 'Proposé',
+  EXECUTED: 'Exécuté',
+  DISABLED: 'Désactivé',
+  SUSPENDED: 'Suspendu',
+  RESTRICTED: 'Restreint'
+};
+
 export function StatusBadge({ status, labels }: { status: string; labels?: Readonly<Record<string, string>> }) {
-  return <Badge tone={toneOf(status)}>{labels?.[status] ?? status}</Badge>;
+  return <Badge tone={toneOf(status)}>{labels?.[status] ?? COMMON_STATUS_LABEL[status] ?? status}</Badge>;
 }
 
 /* ------------------------------------------------------------------- États */

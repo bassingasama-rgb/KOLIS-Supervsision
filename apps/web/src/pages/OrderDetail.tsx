@@ -424,11 +424,16 @@ export function DisputeButton({ o, onSign, busy }: { o: OrderDetailData; onSign:
         attachment: file ? { name: file.name, data: await fileToBase64(file) } : undefined
       }),
     onSuccess: (r) => {
-      void qc.invalidateQueries({ queryKey: ['order', o.id] });
+      // Si une signature est attendue, la commande n'est rafraîchie qu'à la fermeture de la
+      // fenêtre : le rafraîchissement ferait disparaître ce bouton (litige existant) et l'étape de signature.
       if (r.chainAction) setChainArgs(r.chainAction.args);
-      else setOpen(false);
+      else close();
     }
   });
+  function close() {
+    setOpen(false);
+    void qc.invalidateQueries({ queryKey: ['order', o.id] });
+  }
   return (
     <>
       <Button variant="danger" onClick={() => setOpen(true)} loading={busy}>
@@ -436,16 +441,16 @@ export function DisputeButton({ o, onSign, busy }: { o: OrderDetailData; onSign:
       </Button>
       <Modal
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         title={chainArgs ? 'Enregistrer le litige dans le contrat' : 'Ouvrir un litige'}
         wide
         footer={
           chainArgs ? (
             <>
-              <Button variant="ghost" onClick={() => setOpen(false)}>Plus tard</Button>
+              <Button variant="ghost" onClick={close}>Plus tard</Button>
               <Button
                 onClick={() => {
-                  setOpen(false);
+                  close();
                   onSign(chainArgs);
                 }}
               >

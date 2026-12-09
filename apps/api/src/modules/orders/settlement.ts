@@ -10,7 +10,7 @@
  * Le même événement peut donc arriver par l'indexeur ET par la vérification
  * immédiate d'un hash soumis par le frontend sans effet double.
  */
-import type { NetworkFamily, OrderStatus } from '@kolis/shared';
+import { ESCROW_STATUS_LABEL, PAYMENT_ASSET_INFO, formatBaseUnits, formatServerDateTime, type EscrowStatus, type NetworkFamily, type OrderStatus, type PaymentAsset } from '@kolis/shared';
 import { db, newId, nowIso } from '../../db/database.ts';
 import { audit } from '../../lib/audit.ts';
 import { emitEvent, notify, notifyAdminsWithPermission } from '../../lib/events.ts';
@@ -245,7 +245,7 @@ function applyEvent(n: NetworkRuntime, ev: EscrowLog, ref: string | null): void 
       } else {
         db().run('UPDATE disputes SET onchain_opened = 1, updated_at = ? WHERE id = ?', now, d.id);
       }
-      disputeEvent(d.id, 'ONCHAIN_OPENED', `Litige enregistré par le contrat : fonds bloqués. Échéance d'arbitrage : ${new Date(Number(a.deadline) * 1000).toISOString()}.`);
+      disputeEvent(d.id, 'ONCHAIN_OPENED', `Litige enregistré par le contrat : fonds bloqués. Échéance d'arbitrage : ${formatServerDateTime(Number(a.deadline) * 1000)}.`);
       moveTo(o.id, 'DISPUTED', 'Litige ouvert : la libération des fonds est bloquée dans le contrat.', data);
       emitEvent({ type: 'DISPUTE_ONCHAIN', aggregateType: 'DISPUTE', aggregateId: d.id, payload: { orderId: o.id }, idempotencyKey: `dispute-onchain:${d.id}` });
       notifyAdminsWithPermission('disputes.view', { type: 'DISPUTE_OPENED', title: 'Nouveau litige', body: `${o.reference} : fonds bloqués dans le séquestre.`, link: `/disputes/${d.id}` });
@@ -261,7 +261,7 @@ function applyEvent(n: NetworkRuntime, ev: EscrowLog, ref: string | null): void 
       const d = openDispute(o.id);
       if (!d) return;
       db().run("UPDATE disputes SET status = 'DECISION_RENDERED', updated_at = ? WHERE id = ?", now, d.id);
-      disputeEvent(d.id, 'RULING_ONCHAIN', `Décision validée en chaîne par le quorum d'arbitres. Délai d'appel jusqu'au ${new Date(Number(a.finalAt) * 1000).toISOString()}.`);
+      disputeEvent(d.id, 'RULING_ONCHAIN', `Décision validée en chaîne par le quorum d'arbitres. Délai d'appel jusqu'au ${formatServerDateTime(Number(a.finalAt) * 1000)}.`);
       both(o, 'RULING_PROPOSED', 'Décision d\'arbitrage', `décision rendue (acheteur ${Number(a.buyerBps) / 100} %). Elle peut être contestée pendant le délai d'appel.`);
       return;
     }
@@ -287,9 +287,12 @@ function applyEvent(n: NetworkRuntime, ev: EscrowLog, ref: string | null): void 
       const d = openDispute(o.id);
       if (d) {
         db().run("UPDATE arbitration_decisions SET status = 'EXECUTED', executed_at = ?, execution_tx_hash = ? WHERE dispute_id = ? AND ruling_hash = ?", now, ev.txHash, d.id, String(a.rulingHash).toLowerCase());
-        closeDispute(o.id, toSeller > 0n ? 'FUNDS_RELEASED' : 'CLOSED', `Décision exécutée par le contrat (acheteur : ${toBuyer}, vendeur : ${toSeller}).`);
+        // Jamais présenté comme un vrai stablecoin sur un réseau de test.
+        const unit = `${PAYMENT_ASSET_INFO[t.asset as PaymentAsset]?.symbol ?? ''}${n.isTestnet ? ' de test' : ''}`;
+        const amount = (v: bigint) => `${formatBaseUnits(v, t.decimals, 6)} ${unit}`.trim();
+        closeDispute(o.id, toSeller > 0n ? 'FUNDS_RELEASED' : 'CLOSED', `Décision exécutée par le contrat : ${amount(toBuyer)} à l'acheteur, ${amount(toSeller)} au vendeur.`);
       }
-      moveTo(o.id, toSeller === 0n ? 'REFUNDED' : 'COMPLETED', `Décision d'arbitrage exécutée par le contrat (${escrowStatus}).`, { ...data, toBuyer: toBuyer.toString(), toSeller: toSeller.toString() });
+      moveTo(o.id, toSeller === 0n ? 'REFUNDED' : 'COMPLETED', `Décision d'arbitrage exécutée par le contrat (${ESCROW_STATUS_LABEL[escrowStatus as EscrowStatus].toLowerCase()}).`, { ...data, toBuyer: toBuyer.toString(), toSeller: toSeller.toString() });
       if (toSeller === 0n) restoreStock(o.id);
       audit({ actorType: 'CHAIN', actorLabel: n.id, action: 'RULING_EXECUTED', resourceType: 'ORDER', resourceId: o.id, newValue: { txHash: ev.txHash, toBuyer: toBuyer.toString(), toSeller: toSeller.toString() } });
       both(o, 'RULING_EXECUTED', 'Litige réglé', 'la décision d\'arbitrage a été exécutée par le contrat.');

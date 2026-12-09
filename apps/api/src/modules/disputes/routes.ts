@@ -8,7 +8,7 @@
  */
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { DISPUTE_REASONS } from '@kolis/shared';
+import { DISPUTE_REASONS, DISPUTE_REASON_LABEL } from '@kolis/shared';
 import { db, newId, nowIso } from '../../db/database.ts';
 import { sha256Hex } from '../../lib/crypto.ts';
 import { badRequest, conflict, notFound } from '../../lib/errors.ts';
@@ -130,7 +130,7 @@ orderDisputeRouter.post('/', (req, res) => {
     });
     const d = db().one<DisputeRow>('SELECT * FROM disputes WHERE id = ?', id)!;
     addEvidence(d, { type: role, id: u.id }, input.description, input.attachment);
-    disputeEvent(id, 'OPENED', role, u.id, `Litige ouvert par ${role === 'BUYER' ? 'l\'acheteur' : 'le vendeur'} (${input.reason}).`);
+    disputeEvent(id, 'OPENED', role, u.id, `Litige ouvert par ${role === 'BUYER' ? 'l\'acheteur' : 'le vendeur'} — motif : ${DISPUTE_REASON_LABEL[input.reason].toLowerCase()}.`);
     audit({ actorType: 'USER', actorId: u.id, action: 'DISPUTE_OPENED', resourceType: 'DISPUTE', resourceId: id, newValue: { orderId: o.id, reason: input.reason }, ip: clientIp(req) });
     emitEvent({ type: 'DISPUTE_OPENED', aggregateType: 'DISPUTE', aggregateId: id, payload: { orderId: o.id }, idempotencyKey: `dispute-opened:${id}` });
     notify({ recipientType: 'USER', recipientId: role === 'BUYER' ? o.seller_id : o.buyer_id, type: 'DISPUTE_OPENED', title: 'Litige ouvert', body: `${o.reference} — répondez avant le ${deadline}.`, link: `/app/disputes/${id}` });

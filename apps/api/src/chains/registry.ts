@@ -168,7 +168,7 @@ export function unregisterAllNetworks(): void {
 export function loadConfiguredNetworks(): NetworkRuntime[] {
   const loaded: NetworkRuntime[] = [];
   for (const id of config.networks) {
-    const file = join(REPO_ROOT, 'config', 'networks', id === 'local' ? 'local.deployed.json' : `${id}.json`);
+    const file = id === 'local' && config.localNetworkFile ? config.localNetworkFile : join(REPO_ROOT, 'config', 'networks', id === 'local' ? 'local.deployed.json' : `${id}.json`);
     if (!existsSync(file)) fail(id, `fichier ${file} introuvable${id === 'local' ? ' (lancez npm run chain:local puis npm run contracts:deploy:local)' : ''}.`);
     const data = JSON.parse(readFileSync(file, 'utf8')) as NetworkFile;
     const envKey = process.env[`ORDER_SIGNER_KEY_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`];
