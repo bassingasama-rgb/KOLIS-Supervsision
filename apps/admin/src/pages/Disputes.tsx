@@ -488,7 +488,7 @@ function NoteModal({ open, onClose, disputeId, onDone }: { open: boolean; onClos
   const m = useAction(onDone, onClose, 'Note ajoutée.', () => api.post(`/admin-api/disputes/${disputeId}/notes`, { note }));
   return (
     <Modal open={open} onClose={onClose} title="Note interne" footer={<><Button variant="ghost" onClick={onClose}>Annuler</Button><Button loading={m.isPending} disabled={note.trim().length < 3} onClick={() => m.mutate()}>Ajouter</Button></>}>
-      <Field label="Note (visible dans la chronologie du dossier)">{(p) => <Textarea {...p} rows={4} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />}</Field>
+      <Field label="Note (visible par l'équipe KOLIS uniquement, jamais par les parties)">{(p) => <Textarea {...p} rows={4} value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} />}</Field>
       {m.error ? <Alert tone="danger" className="mt-3">{errorMessage(m.error)}</Alert> : null}
     </Modal>
   );

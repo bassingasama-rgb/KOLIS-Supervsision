@@ -193,7 +193,7 @@ router.get('/:id', requireAdmin('disputes.view'), (req, res) => {
       evidenceHash: evidenceHashOf(d),
       assignedAdmin: adminLabel(d.assigned_admin_id),
       evidenceCount,
-      timeline: disputeTimeline(d.id),
+      timeline: disputeTimeline(d.id, 'ADMIN'),
       createdAt: d.created_at,
       closedAt: d.closed_at
     },

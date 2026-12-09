@@ -75,9 +75,13 @@ export function evidenceList(disputeId: string) {
     .map((e) => ({ id: e.id, authorType: e.author_type, text: e.text, attachment: attachmentMeta(e.attachment_id), sha256: e.content_sha256, createdAt: e.created_at }));
 }
 
-export function disputeTimeline(disputeId: string) {
+/** Événements réservés à l'équipe KOLIS, jamais renvoyés aux parties. */
+const INTERNAL_EVENT_TYPES = ['ADMIN_NOTE'] as const;
+
+export function disputeTimeline(disputeId: string, audience: 'PARTIES' | 'ADMIN') {
+  const internal = audience === 'PARTIES' ? `AND type NOT IN (${INTERNAL_EVENT_TYPES.map((t) => `'${t}'`).join(',')})` : '';
   return db()
-    .all<{ type: string; actor_type: string; message: string; created_at: string }>('SELECT type, actor_type, message, created_at FROM dispute_events WHERE dispute_id = ? ORDER BY created_at, rowid', disputeId)
+    .all<{ type: string; actor_type: string; message: string; created_at: string }>(`SELECT type, actor_type, message, created_at FROM dispute_events WHERE dispute_id = ? ${internal} ORDER BY created_at, rowid`, disputeId)
     .map((e) => ({ type: e.type, actor: e.actor_type, message: e.message, createdAt: e.created_at }));
 }
 
@@ -183,7 +187,7 @@ function userDisputeView(d: DisputeRow, viewerId: string) {
     onchainRef: tx.onchain_ref,
     evidenceHash: evidenceHashOf(d),
     evidence: evidenceList(d.id),
-    timeline: disputeTimeline(d.id),
+    timeline: disputeTimeline(d.id, 'PARTIES'),
     decisions: decisions.map((x) => ({ id: x.id, round: x.round, buyerPercent: x.buyer_bps / 100, justification: x.justification, rulingHash: x.ruling_hash, status: x.status, approvedAt: x.approved_at, executedAt: x.executed_at })),
     notice: 'La décision repose sur l\'examen humain des preuves par au moins deux administrateurs, puis sur la validation en chaîne d\'un quorum d\'arbitres. Le contrat ne peut pas vérifier lui-même la réalité d\'une livraison.',
     createdAt: d.created_at,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Flag, Search, Store } from 'lucide-react';
+import { ArrowLeft, Eye, Flag, Search, Store } from 'lucide-react';
 import { LISTING_STATUS_LABEL, REPORT_REASON_LABEL } from '@kolis/shared';
 import { Alert, Badge, Button, Card, DefinitionList, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, Select, Spinner, StatusBadge, Textarea, errorMessage, formatDateTime, formatXof, useToast } from '@kolis/ui';
 import { api } from '../lib/api.ts';
@@ -263,6 +263,7 @@ export function ReportsPage() {
   const status = params.get('status') ?? 'OPEN';
   const targetType = params.get('targetType') ?? '';
   const [resolving, setResolving] = useState<ReportRow | null>(null);
+  const [consulting, setConsulting] = useState<ReportRow | null>(null);
   const q = useQuery({
     queryKey: ['admin-reports', status, targetType, page],
     queryFn: () => api.get<{ items: ReportRow[]; total: number; pageSize: number }>('/admin-api/moderation/reports', { status: status || undefined, targetType: targetType || undefined, page })
@@ -310,7 +311,14 @@ export function ReportsPage() {
                 {r.resolution && <p className="mt-2 text-slate-600">Suite donnée : {r.resolution}</p>}
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <p className="text-xs text-slate-500">Reçu le {formatDateTime(r.createdAt)}{r.handledAt && ` · traité le ${formatDateTime(r.handledAt)}`}</p>
-                  {r.status === 'OPEN' && <Button size="sm" onClick={() => setResolving(r)}>Traiter</Button>}
+                  <div className="flex gap-2">
+                    {r.targetType === 'MESSAGE' && r.messageId && (
+                      <Button size="sm" variant="outline" onClick={() => setConsulting(r)}>
+                        <Eye className="size-4" aria-hidden /> Consulter le message
+                      </Button>
+                    )}
+                    {r.status === 'OPEN' && <Button size="sm" onClick={() => setResolving(r)}>Traiter</Button>}
+                  </div>
                 </div>
               </li>
             ))}
@@ -319,7 +327,73 @@ export function ReportsPage() {
         </>
       )}
       <ResolveModal report={resolving} onClose={() => setResolving(null)} />
+      <ConsultMessageModal report={consulting} onClose={() => setConsulting(null)} />
     </>
+  );
+}
+
+interface ReportedMessage {
+  id: string;
+  sender: { id: string; displayName: string } | null;
+  senderType: string;
+  body: string;
+  sha256: string;
+  attachment: { id: string; name: string; mimeType: string; size: number } | null;
+  createdAt: string;
+  order: { id: string; reference: string };
+}
+
+/** Consultation du seul message signalé : justification écrite, journalisée côté serveur. */
+function ConsultMessageModal({ report, onClose }: { report: ReportRow | null; onClose: () => void }) {
+  const [justification, setJustification] = useState('');
+  const m = useMutation({
+    mutationFn: () => api.post<{ message: ReportedMessage }>(`/admin-api/moderation/reports/${report!.id}/message`, { justification })
+  });
+  const close = () => {
+    setJustification('');
+    m.reset();
+    onClose();
+  };
+  const msg = m.data?.message;
+  return (
+    <Modal
+      open={report !== null}
+      onClose={close}
+      title="Message signalé"
+      footer={
+        msg ? (
+          <Button onClick={close}>Fermer</Button>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={close}>Annuler</Button>
+            <Button loading={m.isPending} disabled={justification.trim().length < 10} onClick={() => m.mutate()}>Consulter</Button>
+          </>
+        )
+      }
+    >
+      {msg ? (
+        <div className="space-y-3 text-sm">
+          <DefinitionList
+            items={[
+              ['Commande', msg.order.reference],
+              ['Auteur', msg.sender ? msg.sender.displayName : msg.senderType],
+              ['Envoyé le', formatDateTime(msg.createdAt)],
+              ['Empreinte SHA-256', <span className="break-all font-mono text-xs">{msg.sha256}</span>]
+            ]}
+          />
+          <p className="whitespace-pre-line rounded-lg bg-slate-50 p-3">{msg.body || <em className="text-slate-500">(message sans texte)</em>}</p>
+          {msg.attachment && <p className="text-slate-600">Pièce jointe : {msg.attachment.name} (consultable uniquement dans le cadre d'un litige).</p>}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <Alert tone="info">Seul le message signalé est affiché, pas la conversation. La consultation est journalisée avec votre motif.</Alert>
+          <Field label="Motif de la consultation" hint="10 caractères minimum.">
+            {(p) => <Textarea {...p} rows={3} value={justification} onChange={(e) => setJustification(e.target.value)} maxLength={500} />}
+          </Field>
+          {m.error ? <Alert tone="danger">{errorMessage(m.error)}</Alert> : null}
+        </div>
+      )}
+    </Modal>
   );
 }
 

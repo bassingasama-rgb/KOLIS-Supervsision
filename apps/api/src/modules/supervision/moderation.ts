@@ -4,13 +4,17 @@
  *  - `marketplace.moderate` : suspendre / rétablir une annonce (motif obligatoire,
  *    communiqué au vendeur). Aucune suppression : l'annonce reste archivée en base.
  *  - `reports.manage` : traiter les signalements (classement ou mesure prise).
- * Un signalement visant un MESSAGE n'expose pas la conversation : son contenu
- * reste derrière `disputes.evidence` (consultation justifiée).
+ * Un signalement visant un MESSAGE n'expose pas la conversation : seul le message
+ * signalé peut être consulté par `reports.manage`, sur justification écrite
+ * journalisée (`REPORTED_MESSAGE_CONSULTED`). Le reste de la conversation reste
+ * derrière `disputes.evidence` (consultation justifiée dans un litige).
  */
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { db, nowIso } from '../../db/database.ts';
-import { conflict, notFound } from '../../lib/errors.ts';
+import { badRequest, conflict, notFound } from '../../lib/errors.ts';
+import { decrypt } from '../../lib/crypto.ts';
+import { attachmentMeta } from '../messages/attachments.ts';
 import { audit } from '../../lib/audit.ts';
 import { notify } from '../../lib/events.ts';
 import { clientIp, pageSchema, validate } from '../../http/core.ts';
@@ -189,6 +193,34 @@ router.get('/reports', requireAdmin('reports.manage'), (req, res) => {
       handledAt: r.handled_at,
       createdAt: r.created_at
     }))
+  });
+});
+
+router.post('/reports/:id/message', requireAdmin('reports.manage'), (req, res) => {
+  const a = currentAdmin(req);
+  const r = db().one<{ id: string; target_type: string; message_id: string | null }>('SELECT id, target_type, message_id FROM listing_reports WHERE id = ?', String(req.params.id));
+  if (!r) throw notFound('Signalement introuvable.');
+  if (r.target_type !== 'MESSAGE' || !r.message_id) throw badRequest('NOT_A_MESSAGE_REPORT', 'Ce signalement ne vise pas un message.');
+  const { justification } = validate(z.object({ justification: z.string().trim().min(10, 'Indiquez le motif de la consultation (10 caractères minimum).').max(500) }), req.body);
+  const m = db().one<{ id: string; sender_type: string; sender_id: string | null; body_enc: string; body_sha256: string; created_at: string; order_id: string; reference: string }>(
+    `SELECT m.id, m.sender_type, m.sender_id, m.body_enc, m.body_sha256, m.created_at, o.id AS order_id, o.reference
+       FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN orders o ON o.id = c.order_id WHERE m.id = ?`,
+    r.message_id
+  );
+  if (!m) throw notFound('Message introuvable.');
+  log(req, a, 'REPORTED_MESSAGE_CONSULTED', 'REPORT', r.id, { newValue: { messageId: m.id }, justification });
+  const att = db().one<{ id: string }>("SELECT id FROM attachments WHERE owner_type = 'MESSAGE' AND owner_id = ?", m.id);
+  res.json({
+    message: {
+      id: m.id,
+      sender: m.sender_id ? { id: m.sender_id, displayName: sellerName(m.sender_id) } : null,
+      senderType: m.sender_type,
+      body: decrypt(m.body_enc),
+      sha256: m.body_sha256,
+      attachment: attachmentMeta(att?.id ?? null),
+      createdAt: m.created_at,
+      order: { id: m.order_id, reference: m.reference }
+    }
   });
 });
 

@@ -32,6 +32,13 @@ export function conversationMessages(conversationId: string) {
   });
 }
 
+/** Dernière lecture de la conversation par l'autre partie (accusé de lecture). */
+function counterpartReadAt(conversationId: string, viewerId: string): string | null {
+  return (
+    db().one<{ last_read_at: string }>('SELECT MAX(last_read_at) AS last_read_at FROM message_reads WHERE conversation_id = ? AND user_id <> ?', conversationId, viewerId)?.last_read_at ?? null
+  );
+}
+
 router.get('/', (req, res) => {
   const u = currentUser(req);
   const { o } = loadOrderFor(req);
@@ -47,7 +54,8 @@ router.get('/', (req, res) => {
   res.json({
     conversationId: conv.id,
     encryption: 'Messages chiffrés au repos par le serveur (pas de chiffrement de bout en bout). Ils peuvent être examinés par l\'équipe KOLIS en cas de litige.',
-    messages
+    messages,
+    counterpartReadAt: counterpartReadAt(conv.id, u.id)
   });
 });
 
@@ -79,7 +87,7 @@ router.post('/', (req, res) => {
       link: `/app/orders/${o.id}?tab=messages`
     });
   });
-  res.status(201).json({ messages: conversationMessages(conv.id) });
+  res.status(201).json({ messages: conversationMessages(conv.id), counterpartReadAt: counterpartReadAt(conv.id, u.id) });
 });
 
 router.get('/attachments/:attachmentId', (req, res) => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Flag, Lock, Paperclip, Send } from 'lucide-react';
+import { Check, CheckCheck, Flag, Lock, Paperclip, Send } from 'lucide-react';
 import { Alert, Button, Spinner, Textarea, cx, errorMessage, fileToBase64, formatDateTime, useToast } from '@kolis/ui';
 import { api } from '../lib/api.ts';
 import { ReportModal } from '../pages/Marketplace.tsx';
@@ -21,7 +21,7 @@ export function OrderMessages({ orderId, viewerId }: { orderId: string; viewerId
   const [file, setFile] = useState<File | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  const q = useQuery({ queryKey: ['messages', orderId], queryFn: () => api.get<{ encryption: string; messages: Message[] }>(`/api/orders/${orderId}/messages`), refetchInterval: 15_000 });
+  const q = useQuery({ queryKey: ['messages', orderId], queryFn: () => api.get<{ encryption: string; messages: Message[]; counterpartReadAt: string | null }>(`/api/orders/${orderId}/messages`), refetchInterval: 15_000 });
   const send = useMutation({
     mutationFn: async () => api.post(`/api/orders/${orderId}/messages`, { body: body.trim(), attachment: file ? { name: file.name, data: await fileToBase64(file) } : undefined }),
     onSuccess: () => {
@@ -49,6 +49,8 @@ export function OrderMessages({ orderId, viewerId }: { orderId: string; viewerId
         {q.data!.messages.length === 0 && <p className="py-6 text-center text-sm text-slate-500">Aucun message. Échangez ici avec l'autre partie : la conversation sert de preuve en cas de litige.</p>}
         {q.data!.messages.map((m) => {
           const mine = m.senderId === viewerId;
+          const readAt = q.data!.counterpartReadAt;
+          const read = mine && readAt !== null && readAt >= m.createdAt;
           return (
             <div key={m.id} className={cx('flex', mine ? 'justify-end' : 'justify-start')}>
               <div className={cx('group max-w-[80%] rounded-xl px-3 py-2 text-sm', mine ? 'bg-brand-600 text-white' : m.senderType === 'USER' ? 'bg-white text-slate-800 ring-1 ring-slate-200' : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200')}>
@@ -61,6 +63,15 @@ export function OrderMessages({ orderId, viewerId }: { orderId: string; viewerId
                 )}
                 <p className={cx('mt-1 flex items-center gap-2 text-[10px]', mine ? 'text-white/70' : 'text-slate-400')}>
                   {formatDateTime(m.createdAt)}
+                  {mine && (read ? (
+                    <span className="flex items-center gap-0.5" title={`Lu le ${formatDateTime(readAt!)}`}>
+                      <CheckCheck className="size-3" aria-hidden /> Lu
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-0.5" title="Envoyé, pas encore lu">
+                      <Check className="size-3" aria-hidden /> Envoyé
+                    </span>
+                  ))}
                   {!mine && m.senderType === 'USER' && (
                     <button type="button" onClick={() => setReportId(m.id)} className="opacity-0 group-hover:opacity-100 focus:opacity-100" aria-label="Signaler ce message">
                       <Flag className="size-3" />

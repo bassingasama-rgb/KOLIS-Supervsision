@@ -12,6 +12,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:backup": "tsx scripts/backup.ts",
     "admin:create-owner": "tsx scripts/create-owner.ts",
+    "admin:recover-owner": "tsx scripts/recover-owner.ts",
     "outbox": "tsx scripts/outbox.ts"
   },
   "dependencies": {
