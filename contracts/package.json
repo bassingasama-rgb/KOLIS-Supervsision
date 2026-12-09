@@ -10,7 +10,6 @@
     "chain:local": "tsx scripts/local-chain.ts",
     "deploy:local": "tsx scripts/deploy-local.ts",
     "deploy:bsc-testnet": "tsx scripts/deploy-bsc-testnet.ts",
-    "deploy:tron-nile": "tsx scripts/deploy-tron-nile.ts",
     "typecheck": "tsc --noEmit -p ."
   },
   "devDependencies": {

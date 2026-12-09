@@ -1,0 +1,115 @@
+# Tests — stratégie et résultats
+
+Tous les résultats ci-dessous proviennent de tests **réellement exécutés** dans
+l'environnement de développement (Node 22, Linux). Rien n'a été exécuté sur un
+testnet public ni sur le Mainnet.
+
+## Commandes
+
+```bash
+npm test
+```
+
+```bash
+npm run test:contracts
+```
+
+```bash
+npm run test:api
+```
+
+```bash
+npm run test:e2e
+```
+
+```bash
+npm run typecheck
+```
+
+## 1. Contrats — `contracts/test` (Hardhat, EVM locale)
+
+Une même suite (`escrow.suite.ts`) est exécutée contre `KolisEscrowBSC` **et**
+`KolisEscrowTRON`, complétée par des tests propres à chaque réseau.
+
+| Thème | Scénarios couverts |
+|---|---|
+| Dépôt et règlement normal | dépôt puis confirmation (vendeur payé, frais au destinataire) ; libération automatique après la protection, pas avant ; remboursement volontaire du vendeur ; monnaie native refusée |
+| Jetons | jeton non autorisé rejeté ; jeton secondaire seulement là où il est autorisé ; USDT et USDC distincts et non nuls (BSC) ; aucune notion de second jeton (TRON) ; jeton sans valeur de retour ; USDT TRC20 renvoyant `false` |
+| Signatures et rejeu | signataire inconnu, montant modifié, vendeur substitué ; mauvais réseau ou mauvais contrat (anti-rejeu inter-chaînes) ; référence de commande financée une seule fois |
+| Contrôles du dépôt | expiration, déposant, frais plafonnés, protection, montant nul ; allowance insuffisante (aucun séquestre créé) |
+| Litiges et arbitrage | fonds bloqués dans le contrat d'origine ; ouverture par les parties uniquement ; un arbitre seul ne décide pas ; votes divergents non cumulés ; décision partagée avec délai d'appel ; remboursement intégral ; appel (quorum relevé à 3) ; expiration sans décision → remboursement ; arbitre partie à la transaction exclu ; remboursement par le vendeur pendant un litige |
+| Gouvernance | aucune fonction de retrait dans l'ABI ; la pause ne bloque que les nouveaux dépôts ; timelock et règles de quorum ; changement du destinataire des frais sans effet rétroactif ; configurations dangereuses refusées au constructeur |
+| Jetons hostiles | jeton à frais de transfert rejeté ; jeton qui renvoie `false` sans transférer rejeté ; réentrance pendant la libération bloquée |
+
+**Résultat (9 décembre 2026) : 60 tests, 60 réussis, 0 échec.**
+
+Limite : le contrat TRON est testé sur l'EVM Hardhat, pas sur la machine virtuelle
+TRON réelle.
+
+## 2. API — `apps/api/test` (base SQLite en mémoire, chaîne Hardhat pour les flux on-chain)
+
+| Fichier | Couverture |
+|---|---|
+| `auth.test.ts` | inscription et vérification ; mots de passe faibles et doublons ; connexion, verrouillage ; déconnexion côté serveur ; réinitialisation (réponse générique, sessions révoquées) ; limitation de débit ; CSRF (en-tête et origine) ; verrouillage du nom pendant le KYC |
+| `kyc.test.ts` | documents CNI/permis/passeport uniquement ; pays hors UEMOA avec saisie du pays ; mineur, document expiré, verso manquant, type de fichier ; stockage privé chiffré ; parcours de revue ; même numéro de pièce sur deux comptes ; cloisonnement des permissions |
+| `admin.test.ts` | aucune inscription administrateur publique ; propriétaire unique ; mot de passe puis TOTP obligatoire ; mode élevé requis ; création d'administrateur ; permissions réservées au propriétaire non attribuables ; désactivation et révocation des sessions ; protection du compte propriétaire ; journal d'accès |
+| `orders-chain.test.ts` | annonce → commande → séquestre → expédition → confirmation → libération (sur chaîne locale) ; transaction falsifiée refusée ; litige on-chain reflété en base ; annulation avant paiement ; remplacement d'adresse de réception ; publication réservée aux vendeurs vérifiés ; paiement non déclaré repris par l'indexeur ; libération après la période de protection |
+| `disputes.test.ts` | messagerie réservée aux parties, chiffrée au repos ; fonds conservés dans le séquestre d'origine pendant le litige |
+| `supervision.test.ts` | utilisateurs (recherche, restriction, suspension), droits par rôle ; signalements et modération ; indicateurs filtrés par permission ; paramètres (propriétaire seul, motif, invariants) ; supervision technique (aucun mainnet, Mobile Money non configuré) |
+| `token-decimals.test.ts` | décimales lues sur la chaîne ; un écart suspend uniquement le jeton concerné |
+
+**Résultat (9 décembre 2026) : 40 tests, 40 réussis, 0 échec.**
+
+## 3. Bout en bout — `scripts/e2e.mjs`
+
+Pilote un vrai navigateur Chromium (Playwright) sur **les deux applications** avec une
+chaîne Hardhat locale, sur des ports isolés (chaîne 8645, API 4100, KOLIS-BF 5273,
+admin 5274) et une base temporaire. Le wallet de l'acheteur, du vendeur et des
+arbitres est un fournisseur EIP-1193 injecté qui relaie vers les comptes de test
+Hardhat : les transactions sont **réellement** minées sur la chaîne locale.
+
+Étapes :
+
+1. Nœud Hardhat local.
+2. Déploiement des jetons de TEST et du séquestre BSC.
+3. Création contrôlée du propriétaire (CLI).
+4. Démarrage API + KOLIS-BF + KOLIS SUPERVISION ADMIN.
+5. Inscription, vérification et dépôt KYC (acheteur, vendeur).
+6. Propriétaire : connexion + configuration MFA.
+7. Validation des deux KYC depuis l'administration.
+8. Vendeur : adresse de réception prouvée par signature + annonce publiée.
+9. Acheteur : commande puis paiement USDT de TEST dans le séquestre.
+10. Vendeur : expédition déclarée.
+11. Acheteur : litige déposé puis signé en chaîne (fonds bloqués dans le séquestre d'origine).
+12. Propriétaire : création d'un administrateur « Litiges » arbitre (validation renforcée).
+13. Arbitre : première connexion (MFA + nouveau mot de passe).
+14. Propriétaire : consultation encadrée des preuves + proposition 70 % acheteur.
+15. Arbitre : validation (2ᵉ administrateur) puis signature `approveRuling` depuis son wallet.
+16. Second arbitre : signature hors plateforme puis synchronisation (quorum 2/3).
+17. Exécution refusée avant le délai d'appel, puis exécutée après avancement du temps de la chaîne.
+18. Contrôle des soldes (séquestre vidé, aucun fonds conservé par la plateforme).
+19. Journal d'audit chaîné intègre.
+
+Options : `E2E_HEADED=1` (navigateur visible), `E2E_SCREENSHOTS=1`, `E2E_KEEP=1`
+(conserve le dossier temporaire). En cas d'échec, une capture d'écran est enregistrée
+dans le dossier temporaire indiqué.
+
+**Résultat (9 décembre 2026) : 19 étapes, 19 réussies.**
+
+## 4. Vérification des types
+
+`npm run typecheck` : `shared`, `ui`, `api`, `web`, `admin`, `contracts` — sans erreur.
+
+## 5. Non exécuté / dépendances externes
+
+| Élément | État | Dépendance manquante |
+|---|---|---|
+| Déploiement et paiements sur BSC Testnet | non exécuté | clé de déploiement de test + tBNB (faucet) |
+| Déploiement et paiements sur TRON Nile | non exécuté ; script de déploiement à écrire | clé de test + TRX de test, TronWeb |
+| Client TRON contre un contrat réel | non exécuté | contrat déployé sur Nile |
+| Vérification des décimales TRON | non implémentée | — |
+| Envoi réel d'e-mails / SMS | non exécuté (boîte d'envoi locale) | SMTP, fournisseur SMS |
+| Orange Money, Moov Money, Wave | non intégré (« Non configuré ») | API, contrats et identifiants des opérateurs |
+| WalletConnect | non testé | `projectId` WalletConnect |
+| Parcours KOLIS-BF hors litige en navigateur (livraison confirmée, remboursement) | couverts par les tests API, pas par le test e2e | — |
+| Audit de sécurité indépendant | non réalisé | prestataire externe |

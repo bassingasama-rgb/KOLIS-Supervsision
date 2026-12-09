@@ -106,7 +106,7 @@ router.get('/system', (_req, res) => {
       isTestnet: n.isTestnet,
       confirmations: n.confirmations,
       escrowAddress: n.escrowAddress,
-      tokens: Object.entries(n.tokens).map(([asset, t]) => ({ asset, address: t.address, decimals: t.decimals, isTestToken: t.isTestToken })),
+      tokens: Object.entries(n.tokens).map(([asset, t]) => ({ asset, address: t.address, decimals: t.decimals, isTestToken: t.isTestToken, decimalsCheck: t.decimalsCheck ?? { status: 'NOT_CHECKED', onchain: null, detail: null } })),
       orderSignerConfigured: !!n.signerKey,
       indexer: cursor ? { lastBlock: cursor.last_block, updatedAt: cursor.updated_at, lastError: cursor.last_error } : null
     };

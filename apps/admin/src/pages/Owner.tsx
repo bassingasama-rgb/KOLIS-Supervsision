@@ -497,7 +497,7 @@ interface SystemInfo {
     isTestnet: boolean;
     confirmations: number;
     escrowAddress: string | null;
-    tokens: Array<{ asset: string; address: string; decimals: number; isTestToken: boolean }>;
+    tokens: Array<{ asset: string; address: string; decimals: number; isTestToken: boolean; decimalsCheck: { status: 'OK' | 'MISMATCH' | 'UNREACHABLE' | 'NOT_CHECKED'; onchain: number | null; detail: string | null } }>;
     orderSignerConfigured: boolean;
     indexer: { lastBlock: number; updatedAt: string; lastError: string | null } | null;
   }>;
@@ -507,6 +507,13 @@ interface SystemInfo {
   mobileMoney: Array<{ id: string; label: string; configured: boolean; status: string; requiredEnv: string[]; availability: string; missingEnv: string[] }>;
   workers: { started: boolean; tasks: Array<{ name: string; lastRunAt: string | null; lastSuccessAt: string | null; lastError: string | null; runs: number }> };
 }
+
+const DECIMALS_CHECK = {
+  OK: { tone: 'success', label: 'Décimales vérifiées en chaîne' },
+  MISMATCH: { tone: 'danger', label: 'Décimales incohérentes — paiements suspendus' },
+  UNREACHABLE: { tone: 'warning', label: 'Vérification impossible (RPC)' },
+  NOT_CHECKED: { tone: 'neutral', label: 'Décimales non vérifiées' }
+} as const;
 
 export function SystemPage() {
   const q = useQuery({ queryKey: ['owner-system'], queryFn: () => api.get<SystemInfo>('/admin-api/owner/system'), refetchInterval: 30_000 });
@@ -542,6 +549,8 @@ export function SystemPage() {
                   <span className="break-all font-mono text-slate-600">{t.address}</span>
                   <span className="text-slate-500">{t.decimals} décimales</span>
                   {t.isTestToken && <Badge tone="warning">Jeton de test</Badge>}
+                  <Badge tone={DECIMALS_CHECK[t.decimalsCheck.status].tone}>{DECIMALS_CHECK[t.decimalsCheck.status].label}</Badge>
+                  {t.decimalsCheck.detail && <span className="w-full text-red-700">{t.decimalsCheck.detail}</span>}
                 </li>
               ))}
             </ul>

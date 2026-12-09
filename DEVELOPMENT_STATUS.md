@@ -22,15 +22,15 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 
 | Tâche | Statut | Notes |
 |---|---|---|
-| Architecture et décisions | TERMINÉ | `docs/ARCHITECTURE.md` (à compléter avec les décisions récentes) |
-| Monorepo (workspaces npm) | TERMINÉ | `packages/shared`, `apps/api`, `contracts` ; `apps/web`, `apps/admin` à créer |
+| Architecture et décisions | TERMINÉ | `docs/ARCHITECTURE.md` (décisions D1 à D12) |
+| Monorepo (workspaces npm) | TERMINÉ | `packages/shared`, `packages/ui`, `apps/api`, `apps/web`, `apps/admin`, `contracts` |
 | Schéma de base et migrations | TERMINÉ | `apps/api/src/db/migrations/0001_initial.sql` (SQLite, déclencheurs d'immuabilité) |
 
 ## Phases 3 à 13
 
 | Phase | Tâche | Statut | Vérification |
 |---|---|---|---|
-| 3 | Landing page KOLIS-BF | À FAIRE | |
+| 3 | Landing page KOLIS-BF (séquestre, livraison, sécurité expliqués) | IMPLÉMENTÉ | `apps/web/src/pages/Landing.tsx`, `Info.tsx` ; non couverte par un test automatisé |
 | 4 | Authentification utilisateurs (API) | TERMINÉ | `apps/api/test/auth.test.ts` |
 | 4 | KYC (API : soumission, documents chiffrés, statuts, examen admin) | TERMINÉ | `kyc.test.ts` |
 | 5 | Marketplace (API : annonces, catégories, images, recherche FTS, signalements) | TERMINÉ | `orders-chain.test.ts`, `supervision.test.ts` |
@@ -40,7 +40,9 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 | 7 | Wallets (API : preuve de propriété EVM/TRON, adresses vendeur, délai, historique) | TERMINÉ | `orders-chain.test.ts` |
 | 7 | Vérification des paiements en chaîne + indexeur BSC | TERMINÉ | chaîne locale : `orders-chain.test.ts` |
 | 7 | Indexeur / client TRON (TronGrid) | EN COURS | code écrit, **non exécuté** contre un contrat réel (Nile non déployé) |
-| 7 | Déploiement BSC Testnet / TRON Nile | BLOQUÉ | clé de déploiement + BNB/TRX de test non fournis |
+| 7 | Déploiement BSC Testnet | BLOQUÉ | script `deploy:bsc-testnet` prêt, jamais exécuté : clé de déploiement + tBNB non fournis |
+| 7 | Déploiement TRON Nile | À FAIRE / BLOQUÉ | script de déploiement à écrire (TronWeb) ; clé + TRX de test non fournis |
+| 7 | Vérification on-chain des décimales des jetons | TERMINÉ (BSC) | `token-decimals.test.ts` ; TRON : à faire (`NOT_CHECKED`) |
 | 8 | Messagerie par commande (API) | TERMINÉ | `disputes.test.ts` |
 | 8 | Litiges, preuves immuables, arbitrage double validation + quorum en chaîne, appel | TERMINÉ | `disputes.test.ts` (exécution réelle du contrat local) |
 | 9 | Historique et notifications (API) | TERMINÉ | `GET /api/orders`, `/api/notifications` |
@@ -48,21 +50,41 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 | 10 | Supervision : utilisateurs, transactions, séquestres, modération, audit, stats, paramètres, système | TERMINÉ (API) | `supervision.test.ts` |
 | 11 | Synchronisation : outbox, dispatcher, indexeur, maintenance | TERMINÉ | `supervision.test.ts`, `orders-chain.test.ts` |
 | 11 | Mobile Money | ABSTRACTION | interface + statut « non configuré » ; aucune intégration réelle |
-| 12 | Frontend KOLIS-BF | À FAIRE | |
-| 12 | Frontend KOLIS SUPERVISION ADMIN | À FAIRE | |
-| 12 | Tests e2e navigateur | À FAIRE | |
-| 13 | Documentation (API, DATABASE, SECURITY, BLOCKCHAIN, TESTING, DEPLOYMENT, CHANGELOG) | À FAIRE | |
+| 12 | Frontend KOLIS-BF (marketplace, compte, KYC, annonces, commandes, paiement wallet, livraison, litiges, messagerie, notifications) | TERMINÉ | typecheck + `npm run test:e2e` (parcours principal et litige) |
+| 12 | Frontend KOLIS SUPERVISION ADMIN (tableau de bord, KYC, utilisateurs, transactions, litiges, modération, audit, espace propriétaire) | TERMINÉ | typecheck + `npm run test:e2e` |
+| 12 | Tests e2e navigateur | TERMINÉ | `scripts/e2e.mjs` : 19/19 étapes |
+| 13 | Documentation (README, API, DATABASE, SECURITY, BLOCKCHAIN, TESTING, DEPLOYMENT, CHANGELOG) | TERMINÉ | reflète le code au 9 décembre 2026 |
 
 ### Derniers résultats de tests réellement exécutés
 
+Exécution du 9 décembre 2026 :
+
 - `npm run test -w @kolis/contracts` : 60/60 réussis.
-- `npm run test -w @kolis/api` : 39/39 réussis.
+- `npm run test -w @kolis/api` : 40/40 réussis.
+- `npm run test:e2e` : 19/19 étapes réussies (chaîne locale, navigateur réel).
 
 ### Problèmes connus
 
 - `npm audit` : avis de sévérité haute sur zod < 4.6.6 (épuisement mémoire sur
   collections surdimensionnées). Atténué par la limite de taille des corps de requête ;
   migration vers zod 4 à planifier (changement majeur).
+- Limitation de débit et workers en mémoire : une seule instance de l'API.
+- En-tête `Idempotency-Key` non implémenté (idempotence assurée par contraintes uniques).
+
+## Reste à faire
+
+| Tâche | Priorité | Blocage |
+|---|---|---|
+| Déploiement et essais réels sur BSC Testnet | haute | clé + tBNB |
+| Script de déploiement TRON Nile + essais réels du client TRON | haute | clé + TRX de test |
+| Vérification on-chain des décimales TRON | moyenne | — |
+| Script d'import des données de l'ancienne version | moyenne | validation du périmètre des données à reprendre |
+| WalletConnect | moyenne | `projectId` |
+| Envoi réel e-mail / SMS | moyenne | SMTP / fournisseur SMS |
+| Mobile Money réel | basse | API et identifiants opérateurs |
+| Migration zod 4 | moyenne | — |
+| En-tête `Idempotency-Key` | basse | — |
+| Audit de sécurité indépendant | requis avant production | prestataire externe |
 
 ## Dépendances externes (à fournir par le propriétaire)
 
@@ -76,4 +98,7 @@ Branche de travail : `claude/affectionate-euler-17w5og` (créée depuis
 
 ## Journal des sessions
 
-- **2026-12-09** : audit, architecture, enregistrement du cahier des charges.
+- **2026-12-09** : audit, architecture, enregistrement du cahier des charges ;
+  API, contrats, frontends KOLIS-BF et admin ; test de bout en bout ; vérification
+  des décimales BSC ; retrait des scripts npm pointant vers des fichiers absents
+  (`db:import-legacy`, `deploy:tron-nile`) ; documentation complète.

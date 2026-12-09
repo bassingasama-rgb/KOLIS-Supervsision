@@ -50,15 +50,20 @@ apps/api/          Backend central (Express 5, TypeScript exécuté par tsx)
   src/modules/     Un dossier par domaine (auth, kyc, listings, orders, …)
   src/chains/      Intégrations blockchain : bsc/ et tron/ (jamais mélangées)
   src/lib/         Crypto, validation, erreurs, journal d'audit, rate limiting
-  scripts/         Création du Super Admin, import des données héritées, sauvegarde
+  scripts/         Création du Super Admin, migrations, sauvegarde, boîte d'envoi locale
   test/            Tests d'intégration (node:test)
 apps/web/          KOLIS-BF (frontend public)
 apps/admin/        KOLIS SUPERVISION ADMIN (frontend privé)
-packages/shared/   Constantes et types partagés (réseaux, tokens, statuts, pays)
+packages/shared/   Constantes et types partagés (réseaux, tokens, statuts, pays, formats)
+packages/ui/       Identité visuelle commune : composants React, client HTTP, wallet
+                   (EIP-1193 / TronLink), libellés — aucune décision métier
 contracts/         Smart contracts, compilation (solcjs), déploiement, tests
-  bsc/             KolisEscrowBSC.sol (+ tokens de test BEP20)
-  tron/            KolisEscrowTRON.sol (+ token de test TRC20)
-config/networks/   Configurations réseau par environnement (local, bsc-testnet,
+  bsc/             KolisEscrowBSC.sol
+  tron/            KolisEscrowTRON.sol
+  testnet/         KolisTestStablecoin.sol (jetons de TEST sans valeur)
+  mocks/           jetons hostiles ou non standard pour les tests
+scripts/e2e.mjs    Test de bout en bout (navigateur réel, deux applications, chaîne locale)
+config/networks/   Configurations réseau par environnement (local généré, bsc-testnet,
                    tron-nile, mainnet désactivé)
 docs/              Documentation
 ```
@@ -83,7 +88,7 @@ décisions restent dans le backend.
 
 Passage à PostgreSQL : le schéma n'utilise que du SQL standard (clés étrangères,
 contraintes `CHECK`, index), sans type propre à SQLite pour les montants, qui sont
-des entiers stockés en texte. La migration est documentée dans `docs/DATABASE.md`.
+des entiers stockés en texte. Ce portage n'est pas réalisé (voir `docs/DATABASE.md`).
 
 ## 4. Montants
 
@@ -91,15 +96,18 @@ des entiers stockés en texte. La migration est documentée dans `docs/DATABASE.
   - FCFA : francs entiers ;
   - stablecoins : *unités de base* du token (`10^decimals`), stockées en `TEXT`
     contenant un entier et manipulées en `BigInt` ;
-  - prix catalogue en stablecoin : centièmes (`price_usd_cents`).
+  - prix catalogue en stablecoin : centimes de dollar (`price_usd_cents`), dérivés
+    du prix en FCFA au taux indicatif `pricing.xofPerUsd`.
 - Conversion centièmes → unités de base : `cents × 10^(decimals − 2)`. Les
-  décimales viennent de la configuration du token **vérifiée en chaîne** au
-  démarrage (USDT et USDC BEP20 : 18 ; USDT TRC20 : 6).
+  décimales viennent de la configuration du token (USDT et USDC BEP20 : 18 ;
+  USDT TRC20 : 6). Pour BSC elles sont **vérifiées en chaîne** au démarrage (un
+  écart désactive le jeton) ; pour TRON cette vérification reste à implémenter.
 
 ## 5. Statuts séparés
 
-Une commande porte cinq statuts distincts, chacun avec sa propre machine d'états
-côté serveur :
+Une commande porte des statuts distincts (commande et transaction associée) ; le
+statut métier suit la machine d'états `orders/stateMachine.ts`, les autres ne sont
+modifiés que par le serveur à partir d'événements vérifiés :
 
 | Statut | Valeurs |
 |---|---|
@@ -117,7 +125,9 @@ côté serveur :
   modification qui l'a produit. Un worker le distribue (notifications, e-mails),
   avec reprise et compteur de tentatives.
 - **Idempotence** : événements blockchain uniques sur `(network, tx_hash,
-  log_index)` ; requêtes sensibles acceptant un en-tête `Idempotency-Key`.
+  log_index)`, une transaction par commande, une référence on-chain unique, un
+  seul litige ouvert par commande. L'en-tête `Idempotency-Key` n'est **pas**
+  implémenté (table `idempotency_keys` réservée).
 - **Indexeur blockchain** : un worker interroge périodiquement chaque réseau
   configuré et rejoue les événements du contrat escrow. Une transaction n'est donc
   jamais perdue si l'utilisateur ferme son navigateur.
@@ -141,7 +151,7 @@ côté serveur :
 | # | Décision | Justification |
 |---|---|---|
 | D1 | Monorepo neuf plutôt qu'une adaptation des deux anciens projets | modèles de données incompatibles, base miroir interdite, contrats non conformes (cf. `docs/AUDIT_EXISTANT.md`) |
-| D2 | SQLite intégré à Node | exécution locale sans installation ; migration PostgreSQL documentée |
+| D2 | SQLite intégré à Node | exécution locale sans installation ; schéma portable vers PostgreSQL |
 | D3 | Surfaces `/api` et `/admin-api` séparées, comptes admin dans une table distincte | règle absolue n° 4 et n° 6 |
 | D4 | Contrats séparés BSC / TRON, sans code partagé importé | séparation stricte exigée (§11) |
 | D5 | Arbitrage multisignature *dans* le contrat d'origine, quorum ≥ 2, délai d'appel, remboursement par défaut à l'expiration | aucun déplacement de fonds, aucun administrateur seul (§12) |
@@ -149,3 +159,6 @@ côté serveur :
 | D7 | Politique tarifaire de l'ancienne version reprise à l'identique | changer le modèle économique exige l'accord du propriétaire |
 | D8 | Mobile Money : couche d'abstraction sans prestataire actif | aucune API ni identifiant disponible ; aucune intégration simulée |
 | D9 | Messagerie chiffrée **au repos** par le serveur, pas de bout en bout | permet l'examen encadré des preuves en cas de litige ; présenté honnêtement comme tel |
+| D10 | `packages/ui` partagé par les deux frontends | identité visuelle cohérente, un seul client HTTP et une seule intégration wallet ; aucune règle métier |
+| D11 | Décimales des jetons BSC lues sur la chaîne au démarrage | ne pas se fier à la seule configuration ; un écart suspend le jeton au lieu de produire des montants faux |
+| D12 | Test de bout en bout sur chaîne locale avec wallet injecté | parcours réel des deux applications sans dépendre d'un testnet public ni d'une extension de navigateur |

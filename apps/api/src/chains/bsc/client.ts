@@ -25,6 +25,27 @@ export function bscClient(n: NetworkRuntime): PublicClient {
   return c;
 }
 
+const DECIMALS_ABI = [{ type: 'function', name: 'decimals', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint8' }] }] as const;
+
+/**
+ * Compare les décimales déclarées dans config/networks à celles du contrat du jeton.
+ * Ne se fie jamais au seul fichier de configuration (ni au symbole).
+ */
+export async function verifyBscTokenDecimals(n: NetworkRuntime): Promise<void> {
+  for (const t of Object.values(n.tokens)) {
+    if (!t) continue;
+    try {
+      const onchain = Number(await bscClient(n).readContract({ address: t.address as Address, abi: DECIMALS_ABI, functionName: 'decimals' }));
+      t.decimalsCheck =
+        onchain === t.decimals
+          ? { status: 'OK', onchain, detail: null }
+          : { status: 'MISMATCH', onchain, detail: `${t.asset} : ${t.decimals} décimales déclarées, ${onchain} en chaîne.` };
+    } catch (e) {
+      t.decimalsCheck = { status: 'UNREACHABLE', onchain: null, detail: `${t.asset} : lecture impossible (${(e as Error).message.split('\n')[0]}).` };
+    }
+  }
+}
+
 export function resetBscClients(): void {
   clients.clear();
 }

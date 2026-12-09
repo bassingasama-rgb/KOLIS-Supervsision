@@ -25,6 +25,11 @@ export interface TokenRuntime {
   address: string;
   decimals: number;
   isTestToken: boolean;
+  /**
+   * Contrôle en chaîne des décimales déclarées (verifyTokenDecimals) :
+   * une incohérence fausserait tous les montants, le jeton est alors désactivé.
+   */
+  decimalsCheck?: { status: 'OK' | 'MISMATCH' | 'UNREACHABLE' | 'NOT_CHECKED'; onchain: number | null; detail: string | null };
 }
 
 export interface NetworkRuntime {
@@ -225,6 +230,9 @@ export function assetAvailability(): AssetAvailability[] {
       };
     }
     const t = n.tokens[asset]!;
+    if (t.decimalsCheck?.status === 'MISMATCH') {
+      return { asset, available: false, networkId: n.id, networkLabel: n.label, tokenAddress: t.address, escrowAddress: n.escrowAddress, decimals: t.decimals, isTestToken: t.isTestToken, reason: 'Configuration du jeton incohérente avec le contrat en chaîne (décimales) : paiements suspendus.' };
+    }
     return { asset, available: true, networkId: n.id, networkLabel: n.label, tokenAddress: t.address, escrowAddress: n.escrowAddress, decimals: t.decimals, isTestToken: t.isTestToken, reason: null };
   });
 }

@@ -28,7 +28,6 @@
     "test:e2e": "node scripts/e2e.mjs",
     "db:migrate": "npm run db:migrate -w @kolis/api",
     "db:backup": "npm run db:backup -w @kolis/api",
-    "db:import-legacy": "npm run db:import-legacy -w @kolis/api",
     "admin:create-owner": "npm run admin:create-owner -w @kolis/api",
     "chain:local": "npm run chain:local -w @kolis/contracts",
     "contracts:compile": "npm run compile -w @kolis/contracts",
