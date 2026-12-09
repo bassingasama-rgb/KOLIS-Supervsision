@@ -7,6 +7,7 @@ import { seedReferenceData } from './db/seed.ts';
 import { createApp } from './app.ts';
 import { loadConfiguredNetworks } from './chains/registry.ts';
 import { verifyBscTokenDecimals } from './chains/bsc/client.ts';
+import { verifyTronTokenDecimals } from './chains/tron/client.ts';
 import { startWorkers, stopWorkers } from './workers/index.ts';
 
 openDatabase(config.databasePath);
@@ -16,12 +17,9 @@ seedReferenceData();
 const networks = loadConfiguredNetworks();
 for (const n of networks) console.log(`[kolis-api] réseau ${n.id} (${n.label}) — séquestre ${n.escrowAddress ?? 'non déployé'}${n.signerKey ? '' : ' — signataire absent : paiements désactivés'}`);
 for (const n of networks) {
-  // TRON : contrôle non encore implémenté (statut NOT_CHECKED affiché en supervision technique).
-  if (n.family !== 'BSC') {
-    for (const t of Object.values(n.tokens)) if (t) t.decimalsCheck = { status: 'NOT_CHECKED', onchain: null, detail: 'Contrôle des décimales TRON non implémenté.' };
-    continue;
-  }
-  await verifyBscTokenDecimals(n);
+  // Décimales lues sur chaque contrat de jeton, par le client propre à la famille.
+  if (n.family === 'BSC') await verifyBscTokenDecimals(n);
+  else await verifyTronTokenDecimals(n);
   for (const t of Object.values(n.tokens)) {
     if (t?.decimalsCheck && t.decimalsCheck.status !== 'OK') console.error(`[kolis-api] ${n.id} — ${t.decimalsCheck.status} — ${t.decimalsCheck.detail}${t.decimalsCheck.status === 'MISMATCH' ? ' Paiements suspendus pour ce jeton.' : ''}`);
   }

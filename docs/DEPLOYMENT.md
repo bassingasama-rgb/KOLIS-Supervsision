@@ -137,8 +137,27 @@ npm run deploy:bsc-testnet -w @kolis/contracts
 
 ## 6. TRON Nile
 
-Non disponible à ce jour : le script de déploiement est à écrire (TronWeb, clé de
-déploiement et TRX de test requis). Le contrat et le client API TRON existent.
+1. Créer un compte de test Nile dédié et l'approvisionner en TRX de test (faucet Nile).
+2. Définir dans l'environnement (jamais dans un fichier versionné) :
+   `DEPLOYER_PRIVATE_KEY` (hexadécimal), `ORDER_SIGNER_ADDRESS`, `GOVERNANCE_ADDRESS`,
+   `FEE_RECIPIENT_ADDRESS`, `ARBITRATORS` (adresses T…, ≥ 3). Optionnel :
+   `TRONGRID_API_KEY`, `USDT_TRC20_TEST_ADDRESS`.
+3. Déployer :
+
+```bash
+npm run deploy:tron-nile -w @kolis/contracts
+```
+
+4. Le script vérifie que le nœud est bien Nile (bloc de genèse), contrôle chaque
+   transaction avant de la signer localement, puis met à jour
+   `config/networks/tron-nile.json`.
+5. `KOLIS_NETWORKS=tron-nile` (ou `bsc-testnet,tron-nile`) dans `apps/api/.env`,
+   redémarrer l'API : les décimales de l'USDT TRC20 de test sont vérifiées au démarrage.
+6. Contrôle à tout moment, en lecture seule : `npm run chain:check-tokens`.
+
+État : script prêt et testé contre un nœud simulé, **jamais exécuté** sur Nile (clé et
+TRX de test non fournis). TronGrid Nile est joignable depuis l'environnement de
+développement (lecture du bloc de genèse vérifiée).
 
 ## 7. Construction et mise en ligne (préproduction)
 

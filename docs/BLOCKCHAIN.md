@@ -36,11 +36,29 @@ audit indépendant et une revue réglementaire.
 
 ## Vérification des décimales
 
-Au démarrage, l'API lit `decimals()` de chaque jeton BSC configuré et le compare à la
-configuration. En cas d'écart (`MISMATCH`), le paiement avec ce jeton est désactivé
-(`ASSET_UNAVAILABLE`) et l'écart est affiché dans l'espace propriétaire
-(Supervision technique). Pour TRON, la vérification n'est **pas encore implémentée**
-(statut `NOT_CHECKED`).
+Au démarrage, l'API lit `decimals()` sur le contrat de chaque jeton configuré, par le
+client propre à chaque famille : `readContract` (viem) pour BSC,
+`/wallet/triggerconstantcontract` (TronGrid, lecture seule) pour TRON. En cas d'écart
+(`MISMATCH`), le paiement avec ce jeton est désactivé (`ASSET_UNAVAILABLE`) ; un nœud
+injoignable donne `UNREACHABLE`. L'état est affiché dans l'espace propriétaire
+(Supervision technique). Tests : `token-decimals.test.ts` (BSC, chaîne en mémoire) et
+`tron-client.test.ts` (TronGrid simulé).
+
+`npm run chain:check-tokens` relit, en lecture seule, décimales et symbole de tous les
+jetons de `config/networks/` (testnets et références Mainnet désactivées). Résultat
+réel du 9 décembre 2026 :
+
+| Référence | Adresse | Décimales configurées / lues | Symbole lu |
+|---|---|---|---|
+| USDT BEP20 (BSC Mainnet, désactivé) | `0x55d398326f99059fF775485246999027B3197955` | 18 / 18 | USDT |
+| USDC BEP20 (BSC Mainnet, désactivé) | `0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d` | 18 / 18 | USDC |
+| USDT TRC20 (TRON Mainnet, désactivé) | `TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t` | 6 / 6 | USDT (« Tether USD ») |
+| tUSDT / tUSDC (chaîne locale) | adresses déterministes | 18 / 18 | tUSDT / tUSDC |
+
+Ces lectures confirment les décimales ; elles ne certifient pas à elles seules
+l'authenticité d'une adresse (le symbole ne prouve rien). Les montants sont convertis
+en unités de base entières : 15,00 = `15 000 000` (6 décimales) ou `15·10¹⁸`
+(18 décimales) — `pricing.test.ts`.
 
 ## Fonctionnement du séquestre
 
@@ -106,6 +124,8 @@ configuration. En cas d'écart (`MISMATCH`), le paiement avec ce jeton est désa
 | `npm run chain:local` | chaîne Hardhat locale `127.0.0.1:8545` |
 | `npm run contracts:deploy:local` | jetons de test + séquestre BSC sur la chaîne locale ; approvisionne les comptes 1 et 2 ; refuse tout chainId ≠ 31337 |
 | `npm run deploy:bsc-testnet -w @kolis/contracts` | déploiement BSC Testnet (refuse tout chainId ≠ 97) — **jamais exécuté** à ce jour |
+| `npm run deploy:tron-nile -w @kolis/contracts` | déploiement TRON Nile (refuse tout autre bloc de genèse) — **jamais exécuté** à ce jour |
+| `npm run chain:check-tokens` | lecture seule des décimales et symboles de tous les jetons configurés |
 
 Variables requises pour `deploy:bsc-testnet` (jamais commitées) :
 `DEPLOYER_PRIVATE_KEY` (compte de test approvisionné en tBNB), `ORDER_SIGNER_ADDRESS`,
@@ -113,6 +133,20 @@ Variables requises pour `deploy:bsc-testnet` (jamais commitées) :
 (≥ 3 adresses). Optionnel : `BSC_TESTNET_RPC_URL`, `USDT_BEP20_TEST_ADDRESS`,
 `USDC_BEP20_TEST_ADDRESS` (sinon des jetons de test KOLIS sont déployés).
 
-Le script de déploiement TRON Nile **n'existe pas encore** (TronWeb, clé de
-déploiement et TRX de test requis) ; le client TRON de l'API est implémenté mais n'a
-jamais été exécuté contre un contrat réel.
+`npm run deploy:tron-nile -w @kolis/contracts` déploie sur TRON Nile sans dépendance
+supplémentaire (API HTTP TronGrid, signature locale secp256k1) — **jamais exécuté** à
+ce jour (clé de test et TRX de test non fournis). Garde-fous testés
+(`contracts/test/tron-deploy.test.ts`, nœud simulé) : refus de tout bloc de genèse
+autre que celui de Nile (Mainnet compris), vérification avant signature que
+`txID = SHA-256(raw_data_hex)`, que la transaction est un `CreateSmartContract` et
+que les octets signés contiennent le code compilé et l'adresse du déployeur ;
+signature vérifiée par récupération d'adresse ; échec du reçu signalé.
+Variables : `DEPLOYER_PRIVATE_KEY`, `ORDER_SIGNER_ADDRESS`, `GOVERNANCE_ADDRESS`,
+`FEE_RECIPIENT_ADDRESS`, `ARBITRATORS` (adresses T…, ≥ 3 arbitres) ; optionnel
+`USDT_TRC20_TEST_ADDRESS` (sinon un jeton de TEST KOLIS à 6 décimales est déployé),
+`TRON_NILE_API_URL`, `TRONGRID_API_KEY`.
+
+Le client TRON de l'API est testé contre un TronGrid simulé (`tron-client.test.ts` :
+décimales, normalisation des événements, événements solidifiés uniquement,
+pagination) ; il n'a jamais été exécuté contre un séquestre réel sur Nile.
+

@@ -5,7 +5,8 @@
  * TRON) sont pris en compte par l'indexeur. Les adresses renvoyées en hexadécimal
  * sont converties en Base58 (T…) avant tout traitement.
  *
- * État : implémenté, NON exécuté contre un contrat réel — aucun séquestre TRON
+ * État : implémenté et testé contre un TronGrid SIMULÉ (test/tron-client.test.ts) ;
+ * lecture des décimales vérifiée en réel en lecture seule. Aucun séquestre TRON
  * n'est encore déployé sur Nile (clé de déploiement et TRX de test requis).
  */
 import { KolisEscrowTRONAbi } from '../abi/KolisEscrowTRON.ts';
@@ -33,6 +34,55 @@ async function tronGet<T>(n: NetworkRuntime, path: string): Promise<T> {
   const res = await fetch(`${n.apiUrl}${path}`, { headers, signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`TronGrid ${res.status} sur ${path}`);
   return (await res.json()) as T;
+}
+
+async function tronPost<T>(n: NetworkRuntime, path: string, body: unknown): Promise<T> {
+  if (n.family !== 'TRON' || !n.apiUrl) throw new Error(`${n.id} n'est pas un réseau TRON configuré`);
+  const headers: Record<string, string> = { accept: 'application/json', 'content-type': 'application/json' };
+  if (process.env.TRONGRID_API_KEY) headers['TRON-PRO-API-KEY'] = process.env.TRONGRID_API_KEY;
+  const res = await fetch(`${n.apiUrl}${path}`, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`TronGrid ${res.status} sur ${path}`);
+  return (await res.json()) as T;
+}
+
+/**
+ * Appel en LECTURE SEULE d'une fonction sans paramètre d'un contrat TRC20
+ * (triggerconstantcontract : aucune transaction, aucun frais, aucune signature).
+ */
+export async function tronConstantCall(n: NetworkRuntime, contract: string, functionSelector: string): Promise<string> {
+  if (!isTronAddress(contract)) throw new Error(`Adresse de contrat TRON invalide : ${contract}`);
+  const r = await tronPost<{ result?: { result?: boolean; message?: string }; constant_result?: string[] }>(n, '/wallet/triggerconstantcontract', {
+    owner_address: contract,
+    contract_address: contract,
+    function_selector: functionSelector,
+    parameter: '',
+    visible: true
+  });
+  const out = r.constant_result?.[0];
+  if (!r.result?.result || !out) throw new Error(`appel ${functionSelector} refusé${r.result?.message ? ` (${r.result.message})` : ''}`);
+  return out;
+}
+
+/**
+ * Compare les décimales déclarées dans config/networks à celles lues sur le contrat
+ * du jeton (TronGrid). Une incohérence suspend les paiements de ce jeton
+ * (`assetAvailability`), comme pour BSC.
+ */
+export async function verifyTronTokenDecimals(n: NetworkRuntime): Promise<void> {
+  for (const t of Object.values(n.tokens)) {
+    if (!t) continue;
+    try {
+      const raw = await tronConstantCall(n, t.address, 'decimals()');
+      if (!/^[0-9a-f]{64}$/i.test(raw)) throw new Error('réponse inattendue');
+      const onchain = Number(BigInt(`0x${raw}`));
+      t.decimalsCheck =
+        onchain === t.decimals
+          ? { status: 'OK', onchain, detail: null }
+          : { status: 'MISMATCH', onchain, detail: `${t.asset} : ${t.decimals} décimales déclarées, ${onchain} en chaîne.` };
+    } catch (e) {
+      t.decimalsCheck = { status: 'UNREACHABLE', onchain: null, detail: `${t.asset} : lecture impossible (${(e as Error).message.split('\n')[0]}).` };
+    }
+  }
 }
 
 function normalizeValue(type: string, v: string | undefined): unknown {

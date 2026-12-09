@@ -14,7 +14,8 @@
     "db:import-legacy": "tsx scripts/import-legacy.ts",
     "admin:create-owner": "tsx scripts/create-owner.ts",
     "admin:recover-owner": "tsx scripts/recover-owner.ts",
-    "outbox": "tsx scripts/outbox.ts"
+    "outbox": "tsx scripts/outbox.ts",
+    "chain:check-tokens": "tsx scripts/check-tokens.ts"
   },
   "dependencies": {
     "@kolis/shared": "*",
